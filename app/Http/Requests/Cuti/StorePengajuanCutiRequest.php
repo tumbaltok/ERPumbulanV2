@@ -1,0 +1,66 @@
+<?php
+
+namespace App\Http\Requests\Cuti;
+
+use App\Models\JenisCuti;
+use App\Models\SubCuti;
+use Illuminate\Foundation\Http\FormRequest;
+use Illuminate\Validation\Validator;
+
+class StorePengajuanCutiRequest extends FormRequest
+{
+    public function authorize(): bool
+    {
+        return $this->user() !== null;
+    }
+
+    public function rules(): array
+    {
+        return [
+            'jenis_cuti_id' => ['required', 'integer', 'exists:jenis_cutis,id'],
+            'sub_cuti_id' => ['nullable', 'integer', 'exists:sub_cutis,id'],
+            'tanggal_mulai' => ['required', 'date'],
+            'tanggal_selesai' => ['required', 'date', 'after_or_equal:tanggal_mulai'],
+            'alasan_cuti' => ['required', 'string', 'max:1000'],
+            'tunjangan_cuti' => ['nullable', 'boolean'],
+            'approver_level_1_id' => ['nullable', 'integer', 'exists:users,id'],
+            'approver_level_2_id' => ['nullable', 'integer', 'exists:users,id'],
+            'submit_action' => ['nullable', 'in:draft,menunggu_upload_ttd'],
+        ];
+    }
+
+    public function withValidator(Validator $validator): void
+    {
+        $validator->after(function (Validator $validator): void {
+            if ($validator->errors()->isNotEmpty()) {
+                return;
+            }
+
+            $user = $this->user();
+            $jenis = JenisCuti::find($this->input('jenis_cuti_id'));
+            if ($jenis && ! $jenis->isAllowedForUser($user)) {
+                $validator->errors()->add('jenis_cuti_id', "Jenis {$jenis->name_cuti} tidak tersedia untuk jenis kelamin akun Anda.");
+            }
+
+            if ($this->filled('sub_cuti_id')) {
+                $sub = SubCuti::find($this->input('sub_cuti_id'));
+                if ($sub && (int) $sub->jenis_cuti_id !== (int) $this->input('jenis_cuti_id')) {
+                    $validator->errors()->add('sub_cuti_id', 'Sub-kategori cuti tidak sesuai dengan jenis cuti utama yang dipilih.');
+                } elseif ($sub && ! $sub->isAllowedForUser($user)) {
+                    $validator->errors()->add('sub_cuti_id', "Sub-kategori {$sub->nama_sub_cuti} tidak tersedia untuk jenis kelamin akun Anda.");
+                }
+            }
+        });
+    }
+
+    public function messages(): array
+    {
+        return [
+            'jenis_cuti_id.required' => 'Jenis cuti / ijin wajib dipilih.',
+            'tanggal_mulai.required' => 'Tanggal mulai cuti wajib diisi.',
+            'tanggal_selesai.required' => 'Tanggal selesai cuti wajib diisi.',
+            'tanggal_selesai.after_or_equal' => 'Tanggal selesai tidak boleh lebih awal dari tanggal mulai.',
+            'alasan_cuti.required' => 'Keperluan / alasan cuti wajib diisi.',
+        ];
+    }
+}
