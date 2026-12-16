@@ -206,12 +206,16 @@ if [ "$DB_CONN_TYPE" = "sqlite" ]; then
     [ -f "$DB_PATH_VAL" ] || touch "$DB_PATH_VAL"
 fi
 
-if $PHP_BIN artisan migrate:status >/dev/null 2>&1; then
-    $PHP_BIN artisan migrate --force
-    echo "Database berhasil dimigrasikan (termasuk data master bawaan)."
+$PHP_BIN artisan config:clear >/dev/null 2>&1 || true
+
+DB_MIGRATED=false
+if $PHP_BIN artisan migrate --force; then
+    DB_MIGRATED=true
+    echo "Database berhasil dimigrasikan (termasuk tabel cache, sessions & data master bawaan)."
     $PHP_BIN artisan holidays:sync >/dev/null 2>&1 || true
 else
-    echo "[PERINGATAN] Database belum dapat dihubungi. Periksa DB_CONNECTION, DB_HOST, DB_DATABASE, DB_USERNAME, dan DB_PASSWORD di .env."
+    echo "[PERINGATAN] Migrasi database gagal atau database belum siap."
+    echo "Pastikan DB_CONNECTION, DB_HOST, DB_DATABASE, DB_USERNAME, dan DB_PASSWORD di .env sudah benar (disarankan memakai database bersih khusus project ini, misal: erp_umbulan_v2)."
 fi
 
 # 13. Symlink Storage & Folder Upload Scan/Lampiran
@@ -333,16 +337,24 @@ fi
 
 # 16. Optimasi Cache Laravel & Set Ulang Izin Folder
 echo "[11/11] Mengoptimalkan cache konfigurasi, route & view..."
-$PHP_BIN artisan optimize:clear 2>/dev/null || true
-$PHP_BIN artisan optimize 2>/dev/null || true
-$PHP_BIN artisan view:cache 2>/dev/null || true
+$PHP_BIN artisan config:clear >/dev/null 2>&1 || true
+$PHP_BIN artisan route:clear >/dev/null 2>&1 || true
+$PHP_BIN artisan view:clear >/dev/null 2>&1 || true
+$PHP_BIN artisan event:clear >/dev/null 2>&1 || true
+if [ "$DB_MIGRATED" = "true" ]; then
+    $PHP_BIN artisan cache:clear >/dev/null 2>&1 || true
+fi
+$PHP_BIN artisan optimize >/dev/null 2>&1 || true
+$PHP_BIN artisan view:cache >/dev/null 2>&1 || true
 
 chmod -R 775 "$APP_DIR/storage" "$APP_DIR/bootstrap/cache" 2>/dev/null || true
 if [ "$WORKER_USER" != "$(id -un)" ]; then
     chown -R "$WORKER_USER:$WORKER_USER" "$APP_DIR/storage" "$APP_DIR/bootstrap/cache" 2>/dev/null || true
 fi
 
-$PHP_BIN artisan queue:restart 2>/dev/null || true
+if [ "$DB_MIGRATED" = "true" ]; then
+    $PHP_BIN artisan queue:restart >/dev/null 2>&1 || true
+fi
 
 # 17. Kembalikan Aplikasi ke Status Online
 $PHP_BIN artisan up 2>/dev/null || true
