@@ -5,11 +5,17 @@
 <div class="max-w-6xl mx-auto space-y-6">
     <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
         <div>
-            <nav class="flex items-center space-x-2 text-xs font-semibold text-slate-500 dark:text-slate-400 mb-1.5">
-                <a href="{{ route('hrd.cuti.index') }}" class="hover:text-sky-600">Antrean Review HRD</a>
-                <i class="fa-solid fa-chevron-right text-[9px]"></i>
-                <span class="text-sky-600 font-bold">{{ $pengajuan->nomor_pengajuan }}</span>
-            </nav>
+            <div class="flex flex-wrap items-center gap-2.5 mb-2">
+                @include('partials.back-button', [
+                    'url' => route('hrd.cuti.index'),
+                    'title' => 'Kembali ke Antrean Review HRD',
+                ])
+                <nav class="flex items-center space-x-2 text-xs font-semibold text-slate-500 dark:text-slate-400">
+                    <a href="{{ route('hrd.cuti.index') }}" class="hover:text-sky-600">Antrean Review HRD</a>
+                    <i class="fa-solid fa-chevron-right text-[9px]"></i>
+                    <span class="text-sky-600 font-bold">{{ $pengajuan->nomor_pengajuan }}</span>
+                </nav>
+            </div>
             <div class="flex items-center gap-3">
                 <h1 class="text-xl sm:text-2xl font-black text-slate-800 dark:text-slate-100">
                     Verifikasi Pengajuan Cuti {{ $pengajuan->user->name }}
@@ -143,7 +149,7 @@
                         <span class="font-bold">{{ $ringkasanSaldo['sisa_tahun_berjalan'] }} Hari</span>
                     </div>
                     <div class="flex justify-between py-1.5 border-b border-slate-100 dark:border-slate-700">
-                        <span class="text-slate-500">Total Sisa Cuti Tersedia</span>
+                        <span class="text-slate-500">Total Sisa Cuti Berlaku</span>
                         <span class="font-black text-sky-600">{{ $ringkasanSaldo['total_sisa_cuti'] }} Hari</span>
                     </div>
                     <div class="flex justify-between py-1.5 border-b border-slate-100 dark:border-slate-700">

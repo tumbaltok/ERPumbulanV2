@@ -23,8 +23,6 @@ class StorePengajuanCutiRequest extends FormRequest
             'tanggal_selesai' => ['required', 'date', 'after_or_equal:tanggal_mulai'],
             'alasan_cuti' => ['required', 'string', 'max:1000'],
             'tunjangan_cuti' => ['nullable', 'boolean'],
-            'approver_level_1_id' => ['nullable', 'integer', 'exists:users,id'],
-            'approver_level_2_id' => ['nullable', 'integer', 'exists:users,id'],
             'submit_action' => ['nullable', 'in:draft,menunggu_upload_ttd'],
         ];
     }
@@ -40,6 +38,18 @@ class StorePengajuanCutiRequest extends FormRequest
             $jenis = JenisCuti::find($this->input('jenis_cuti_id'));
             if ($jenis && ! $jenis->isAllowedForUser($user)) {
                 $validator->errors()->add('jenis_cuti_id', "Jenis {$jenis->name_cuti} tidak tersedia untuk jenis kelamin akun Anda.");
+            }
+
+            if ($jenis && in_array($jenis->kode_cuti, [JenisCuti::KODE_IJIN, JenisCuti::KODE_MELAHIRKAN], true)) {
+                if (! $this->filled('sub_cuti_id')) {
+                    $validator->errors()->add('sub_cuti_id', "Sub-kategori wajib dipilih untuk {$jenis->name_cuti}.");
+
+                    return;
+                }
+            } elseif ($this->filled('sub_cuti_id')) {
+                $validator->errors()->add('sub_cuti_id', 'Sub-kategori hanya tersedia untuk Ijin Meninggalkan Pekerjaan dan Cuti Melahirkan.');
+
+                return;
             }
 
             if ($this->filled('sub_cuti_id')) {

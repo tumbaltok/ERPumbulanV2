@@ -230,17 +230,13 @@
                     <div class="font-bold text-slate-700 flex items-center justify-between">
                         <span><i class="fa-solid fa-key text-sky-600 mr-1"></i> Akun Demo Pengujian (Password: <code class="px-1 py-0.5 bg-white border border-slate-200 rounded">password</code>)</span>
                     </div>
-                    <div class="grid grid-cols-1 sm:grid-cols-3 gap-1.5 pt-1">
-                        <button type="button" onclick="fillDemoLogin('yoga@umbulan.local')" class="text-left px-2.5 py-1.5 rounded-xl bg-white hover:bg-sky-50 border border-slate-200 hover:border-sky-300 transition-all cursor-pointer">
-                            <span class="block font-bold text-slate-800">Karyawan (Yoga)</span>
+                    <div class="grid grid-cols-1 sm:grid-cols-2 gap-2 pt-1">
+                        <button type="button" onclick="fillDemoLogin('yoga@umbulan.local')" class="text-left px-3 py-2 rounded-xl bg-white hover:bg-sky-50 border border-slate-200 hover:border-sky-300 transition-all cursor-pointer">
+                            <span class="block font-bold text-slate-800">User / Karyawan (Yoga)</span>
                             <span class="text-[10px] text-slate-500 truncate block">yoga@umbulan.local</span>
                         </button>
-                        <button type="button" onclick="fillDemoLogin('atasan@umbulan.local')" class="text-left px-2.5 py-1.5 rounded-xl bg-white hover:bg-sky-50 border border-slate-200 hover:border-sky-300 transition-all cursor-pointer">
-                            <span class="block font-bold text-slate-800">Atasan</span>
-                            <span class="text-[10px] text-slate-500 truncate block">atasan@umbulan.local</span>
-                        </button>
-                        <button type="button" onclick="fillDemoLogin('hrd@umbulan.local')" class="text-left px-2.5 py-1.5 rounded-xl bg-white hover:bg-sky-50 border border-slate-200 hover:border-sky-300 transition-all cursor-pointer">
-                            <span class="block font-bold text-slate-800">Staff HRD</span>
+                        <button type="button" onclick="fillDemoLogin('hrd@umbulan.local')" class="text-left px-3 py-2 rounded-xl bg-white hover:bg-sky-50 border border-slate-200 hover:border-sky-300 transition-all cursor-pointer">
+                            <span class="block font-bold text-slate-800">Staff HRD (Siti Rahmawati)</span>
                             <span class="text-[10px] text-slate-500 truncate block">hrd@umbulan.local</span>
                         </button>
                     </div>

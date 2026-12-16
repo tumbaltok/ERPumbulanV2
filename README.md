@@ -6,19 +6,22 @@ Aplikasi ERP internal berbasis Laravel untuk pengelolaan autentikasi karyawan se
 
 ## 1. Fitur Utama
 
-- **Autentikasi & Profil Karyawan (UI Selaras Project Umbulan)**
+- **Autentikasi, Profil & Jadwal Kerja Karyawan (Selaras Project Umbulan)**
   - Halaman **Login** dan **Register** bergaya korporat PT. META ADHYA TIRTA UMBULAN menggunakan aset `/images/iconfav.png`.
-  - Mendukung pengisian profil lengkap saat registrasi maupun pembaruan profil (`name`, `email`, `nip`, `job_title`, `gender`, `station_id`, `role_id`, `atasan_langsung_id`, `atasan_dua_id`, `tmt_bekerja`, `sisa_cuti_tahun_lalu`, `kuota_cuti_tahun_berjalan`, dan upload gambar `signature`).
+  - Registrasi publik otomatis menetapkan peran dasar **Karyawan** (`12 hari` kuota tahunan) serta menyimpan profil (`name`, `email`, `nip`, `job_title`, `gender`, `station_id`) dengan daftar Bagian/Jabatan resmi PT META Umbulan dan pola jadwal kerja:
+    - **Jadwal Reguler (`normal`)**: Senin–Jumat `07:00–16:00 WIB` (Sabtu/Minggu & Hari Libur Nasional OFF).
+    - **Jadwal Roster (`roster`)**: Rotasi setiap **Selasa pukul 07:00 WIB** dengan siklus `1 Minggu Pagi (07:00–19:00)` → `1 Minggu Malam (19:00–07:00)` → `1 Minggu Libur (OFF)`.
+  - Sistem menampilkan status kerja real-time (**ON / OFF / CUTI**) pada Dashboard, Profil, dan Manajemen Karyawan HRD.
   - Proteksi percobaan login (`RateLimiter`) serta middleware anti-cache halaman terautentikasi (`prevent-back-history`).
 
-- **Kontrol Akses Berbasis Peran (`Role`)**
-  - **Karyawan (`karyawan`)**: Mengajukan cuti/ijin, mencetak formulir resmi, mengunggah scan formulir bertanda tangan atasan, dan memantau riwayat pengajuan pribadi.
-  - **Atasan (`atasan`)**: Memantau pengajuan cuti tim/bawahan yang membutuhkan tanda tangan fisik serta mengajukan cuti pribadi.
-  - **Staff HRD (`hrd`)**: Mengakses antrean verifikasi HRD (`/hrd/cuti`), melihat preview/unduhan file scan bertanda tangan atasan, menyetujui (`approved`) dengan pemotongan kuota aman, atau menolak (`rejected`) beserta catatan penolakan.
+- **Kontrol Akses Berbasis 2 Peran (`Role`)**
+  - **Karyawan (`karyawan`)**: Seluruh pengguna/pegawai terlepas dari `job_title` — mengajukan cuti/ijin, mengedit pengajuan sebelum dikirim ke HRD, mencetak formulir resmi untuk approval manual basah, mengunggah scan formulir bertanda tangan atasan (termasuk upload ulang bila ditolak), serta menerima notifikasi status.
+  - **Staff HRD (`hrd`)**: Memverifikasi antrean pengajuan cuti (`/hrd/cuti`), menyetujui/menolak pengajuan, mengelola role, jadwal kerja & kuota cuti karyawan (`/hrd/karyawan`), mengelola Hari Libur Nasional (`/hrd/holidays`), serta melihat rekap & export laporan CSV (`/hrd/laporan`).
 
-- **Formulir Cetak Resmi (`cuticetak.blade.php`) & Export PDF**
-  - Mempertahankan tata letak kop `PT.META ADHYA TIRTA UMBULAN`, checklist 4 jenis cuti (`Ijin Meninggalkan Pekerjaan`, `Cuti Family Visit/ Penugasan Sementara per 3 bulan`, `Cuti Melahirkan`, `Cuti`), blok `(diisi oleh bagian SDM) Catatan` yang tersinkronisasi dengan saldo cuti karyawan, serta blok tanda tangan (`Diajukan oleh :`, `Menyetujui :`, `Mengetahui :`).
-  - Mendukung tampilan print-friendly browser (`/cuti/{id}/cetak`) dan export PDF via `barryvdh/laravel-dompdf` (`/cuti/{id}/pdf`).
+- **Formulir Cetak Resmi (`cuticetak.blade.php`, `carcetak.blade.php`, `mprcetak.blade.php`) & Export PDF**
+  - Cuti/Ijin: mempertahankan tata letak kop `PT.META ADHYA TIRTA UMBULAN`, checklist jenis cuti, blok catatan SDM, serta ruang TTD manual basah.
+  - **CAR (Cash Advance Request)** & **MPR (Material/Service Procurement Request)**: menggunakan alur yang sama dengan Cuti — karyawan mengisi form rincian item & lampiran opsional, mencetak formulir HTML/PDF untuk ditandatangani secara fisik oleh pimpinan terkait, mengunggah hasil scan berkas yang telah disetujui pimpinan, dan direview serta disahkan oleh Staff HRD.
+  - Seluruh formulir mendukung tampilan print-friendly browser (`/cetak`) dan export PDF via `barryvdh/laravel-dompdf` (`/pdf`).
 
 ---
 
@@ -37,61 +40,71 @@ flowchart LR
 ### Status Pengajuan Cuti (`pengajuan_cutis.status`)
 | Status | Keterangan | Aksi yang Tersedia |
 | :--- | :--- | :--- |
-| `draft` | Pengajuan disimpan sebagai draft awal oleh karyawan | Cetak Form, Upload Scan & Ajukan ke HRD, Hapus |
-| `menunggu_upload_ttd` | Pengajuan siap dicetak untuk dimintakan tanda tangan fisik atasan | Cetak Form/PDF, Upload Scan & Ajukan ke HRD, Hapus |
+| `draft` | Pengajuan disimpan sebagai draft awal oleh karyawan | Edit, Cetak Form, Upload Scan & Ajukan ke HRD, Hapus |
+| `menunggu_upload_ttd` | Pengajuan siap dicetak untuk dimintakan tanda tangan fisik atasan | Edit, Cetak Form/PDF, Upload Scan & Ajukan ke HRD, Hapus |
 | `menunggu_approval_hrd` | Scan formulir bertanda tangan atasan telah diunggah & masuk antrean HRD | Preview/Unduh Scan, Review & Approval/Reject oleh HRD |
 | `approved` | Disetujui oleh Staff HRD; saldo cuti telah diperbarui jika memotong kuota | Cetak Form/PDF (menampilkan nama validator & tanggal HRD) |
-| `rejected` | Ditolak oleh Staff HRD disertai catatan alasan penolakan; saldo tidak berkurang | Lihat alasan penolakan & preview scan |
+| `rejected` | Ditolak oleh Staff HRD disertai catatan alasan penolakan; saldo tidak berkurang | Lihat alasan penolakan, Upload Ulang Scan & Ajukan Kembali |
 
 ---
 
 ## 3. Cara Kerja & Arsitektur Teknis
 
-### A. Kalkulasi Hari & Aturan Saldo (`App\Services\CutiService`)
+### A. Kalkulasi Hari, Jadwal Kerja & Aturan Saldo (`ScheduleService`, `HolidayService`, `CutiService`)
 1. **Perhitungan Otomatis `total_hari`**:
-   - Untuk jenis cuti reguler (`Cuti`, `Ijin Meninggalkan Pekerjaan`, `Cuti Family Visit`), `CutiService::hitungTotalHari()` menghitung hari kerja efektif (Senin–Jumat, mengecualikan Sabtu & Minggu).
+   - Untuk karyawan jadwal **Reguler (`normal`)**, `CutiService::hitungTotalHari()` menghitung hari kerja efektif Senin–Jumat serta otomatis mengecualikan **Akhir Pekan** dan **Hari Libur Nasional** (`holidays` via `HolidayService`).
+   - Untuk karyawan jadwal **Roster (`roster`)**, minggu jadwal `libur` (rotasi Selasa 07:00 WIB) tidak memotong hari cuti.
    - Untuk `Cuti Melahirkan` (`CM`), durasi dihitung berdasarkan hari kalender penuh.
-   - Kalkulasi dijalankan secara real-time di antarmuka JavaScript (`cuti/create.blade.php`) dan dihitung ulang secara otoritatif di backend saat `store()`.
+   - Kalkulasi dijalankan secara real-time di JavaScript (`cuti/_form.blade.php`) dan dihitung ulang secara otoritatif di backend saat `store()` / `update()`.
 2. **Pemotongan Saldo Aman (`DB::transaction` + `lockForUpdate`)**:
    - Saat Staff HRD menyetujui pengajuan (`approveHrd`):
      - Baris `pengajuan_cutis` dan baris `users` (serta `saldo_cutis`) dikunci menggunakan `lockForUpdate()` di dalam `DB::transaction()`.
      - Sistem memeriksa status harus `menunggu_approval_hrd`, `is_saldo_deducted === false`, `hrd_approved_at === null`, serta dokumen scan tersedia (mencegah pemotongan saldo ganda).
      - Jika jenis/sub cuti memotong kuota tahunan (`apakahMemotongSaldo()`):
-       - Total sisa cuti (`sisa_cuti_tahun_lalu + sisa_cuti_tahun_berjalan`) divalidasi harus `>= total_hari` agar saldo tidak pernah menjadi minus.
-       - Pemotongan memprioritaskan `sisa_cuti_tahun_lalu` terlebih dahulu, lalu sisanya memotong `sisa_cuti_tahun_berjalan`, sekaligus menyinkronkan tabel `saldo_cutis`.
+       - Kuota tahunan adalah **12 hari per tahun** (`sisa_cuti_tahun_berjalan`). Sisa cuti tahun sebelumnya yang tidak terpakai saat pergantian tahun dibawa ke `sisa_cuti_tahun_lalu` dan berlaku hingga **batas bulan yang ditetapkan HRD** (default **Juni / bulan ke-6** melalui `app_settings.carry_over_max_month`). Memasuki bulan setelah batas berlaku (misal **1 Juli**), sisa `sisa_cuti_tahun_lalu` yang belum terpakai otomatis **hangus menjadi `0`** melalui `CutiService::ensureCurrentYearQuota()` maupun command terjadwal `php artisan cuti:reset-tahunan`.
+       - Total saldo efektif untuk tanggal pengajuan divalidasi `>= total_hari` (`getAvailableQuotaForDate()`): untuk pengajuan dalam periode berlaku (Januari–Juni), pemotongan memprioritaskan **`sisa_cuti_tahun_lalu` terlebih dahulu** sebelum mengurangi **`sisa_cuti_tahun_berjalan`**; untuk tanggal di bulan setelah batas berlaku (Juli–Desember), hanya `sisa_cuti_tahun_berjalan` yang dapat digunakan.
        - Snapshot saldo (`saldo_tahun_lalu_snapshot`, `saldo_tahun_berjalan_snapshot`, `outstanding_snapshot`) disimpan pada record `pengajuan_cutis` agar cetakan historis `cuticetak.blade.php` tetap konsisten.
-   - Jika Staff HRD menolak pengajuan (`rejectHrd`), status berubah menjadi `rejected` beserta `catatan_penolakan` tanpa mengurangi saldo cuti karyawan.
+     - Sistem mengirimkan notifikasi database (`PengajuanCutiStatusNotification`) ke pemohon.
+   - Jika Staff HRD menolak pengajuan (`rejectHrd`), status berubah menjadi `rejected` beserta `catatan_penolakan` tanpa mengurangi saldo cuti karyawan dan mengirim notifikasi ke pemohon agar dapat mengunggah ulang scan perbaikan.
 
 ### B. Struktur Komponen Utama
 - **Models (`app/Models/`)**:
-  - `User`, `Role`, `Station`, `JenisCuti`, `SubCuti`, `SaldoCuti`, `PengajuanCuti`
+  - `User`, `Role`, `Station`, `JenisCuti`, `SubCuti`, `SaldoCuti`, `PengajuanCuti`, `Holiday`, `AppSetting`
+- **Services & Notifications**:
+  - `App\Services\ScheduleService`, `App\Services\HolidayService`, `App\Services\CutiService`
+  - `App\Notifications\PengajuanCutiStatusNotification`
 - **Controllers**:
   - `app/Http/Controllers/Auth/AuthController.php` (`showLoginForm`, `login`, `showRegisterForm`, `register`, `logout`)
   - `app/Http/Controllers/DashboardController.php` (`index`)
   - `app/Http/Controllers/ProfileController.php` (`edit`, `update`)
-  - `app/Http/Controllers/Cuti/PengajuanCutiController.php` (`index`, `create`, `store`, `show`, `cetak`, `pdf`, `uploadScanAndSubmit`, `downloadScan`, `subCuti`, `destroy`)
+  - `app/Http/Controllers/NotificationController.php` (`markRead`, `markAllRead`)
+  - `app/Http/Controllers/Cuti/PengajuanCutiController.php` (`index`, `create`, `store`, `edit`, `update`, `show`, `cetak`, `pdf`, `uploadScanAndSubmit`, `downloadScan`, `subCuti`, `destroy`)
   - `app/Http/Controllers/Cuti/HrdApprovalCutiController.php` (`index`, `show`, `approveHrd`, `rejectHrd`)
-  - `app/Http/Controllers/Cuti/AtasanCutiController.php` (`index`)
+  - `app/Http/Controllers/Cuti/HrdKaryawanController.php` (`index`, `update`, `updateSettings`)
+  - `app/Http/Controllers/Cuti/HolidayController.php` (`index`, `store`, `update`, `destroy`, `sync`)
+  - `app/Http/Controllers/Cuti/HrdStationController.php` (`index`, `store`, `update`, `destroy`)
+  - `app/Http/Controllers/Cuti/HrdLaporanController.php` (`index`, `exportCsv`)
 - **Form Requests (`app/Http/Requests/`)**:
   - `Auth/LoginRequest`, `Auth/RegisterRequest`, `Profile/UpdateProfileRequest`
   - `Cuti/StorePengajuanCutiRequest`, `Cuti/UploadScanCutiRequest`, `Cuti/ApproveHrdCutiRequest`, `Cuti/RejectHrdCutiRequest`
 - **Middleware (`app/Http/Middleware/`)**:
-  - `CheckRole` (`role:hrd,admin`, `role:atasan,hrd,admin`)
+  - `CheckRole` (`role:hrd`)
   - `PreventBackHistory` (`prevent-back-history`)
 - **Views (`resources/views/`)**:
   - Auth: `auth/login.blade.php`, `auth/register.blade.php`
   - Layout & Dashboard: `layouts/app.blade.php`, `dashboard/index.blade.php`, `profile/edit.blade.php`
-  - Cuti: `cuti/index.blade.php`, `cuti/create.blade.php`, `cuti/show.blade.php`, `cuti/cuticetak.blade.php`
-  - HRD & Atasan: `hrd/cuti/index.blade.php`, `hrd/cuti/show.blade.php`, `atasan/cuti/index.blade.php`
+  - Cuti: `cuti/index.blade.php`, `cuti/_form.blade.php`, `cuti/create.blade.php`, `cuti/edit.blade.php`, `cuti/show.blade.php`, `cuti/cuticetak.blade.php`
+  - HRD: `hrd/cuti/index.blade.php`, `hrd/cuti/show.blade.php`, `hrd/karyawan/index.blade.php`, `hrd/stations/index.blade.php`, `hrd/holidays/index.blade.php`, `hrd/laporan/index.blade.php`
 
 ### C. Daftar Route Utama (`routes/web.php`)
 - `GET /login`, `POST /login`, `GET /register`, `POST /register`, `POST /logout`
 - `GET /dashboard`, `GET /profile`, `PUT /profile`
-- `GET /cuti` (`cuti.index`), `GET /cuti/ajukan` (`cuti.create`), `POST /cuti/store` (`cuti.store`), `GET /cuti/{pengajuan}` (`cuti.show`), `DELETE /cuti/{pengajuan}` (`cuti.destroy`)
-- `GET /cuti/{pengajuan}/cetak` (`cuti.cetak`), `GET /cuti/{pengajuan}/pdf` (`cuti.pdf`)
-- `POST /cuti/{pengajuan}/upload-scan` (`cuti.upload-scan`), `GET /cuti/{pengajuan}/scan` (`cuti.download-scan`)
-- `GET /atasan/cuti` (`atasan.cuti.index`) *(middleware `role:atasan,hrd,admin`)*
-- `GET /hrd/cuti` (`hrd.cuti.index`), `GET /hrd/cuti/{pengajuan}` (`hrd.cuti.show`), `POST /hrd/cuti/{pengajuan}/approve` (`hrd.cuti.approve`), `POST /hrd/cuti/{pengajuan}/reject` (`hrd.cuti.reject`) *(middleware `role:hrd,admin`)*
+- `POST /notifications/{id}/read`, `POST /notifications/read-all`
+- `GET /cuti`, `GET /cuti/ajukan`, `POST /cuti/store`, `GET /cuti/{pengajuan}`, `GET /cuti/{pengajuan}/edit`, `PUT /cuti/{pengajuan}`, `DELETE /cuti/{pengajuan}`
+- `GET /cuti/{pengajuan}/cetak`, `GET /cuti/{pengajuan}/pdf`
+- `POST /cuti/{pengajuan}/upload-scan`, `GET /cuti/{pengajuan}/scan`
+- `GET /hrd/cuti`, `GET /hrd/cuti/{pengajuan}`, `POST /hrd/cuti/{pengajuan}/approve`, `POST /hrd/cuti/{pengajuan}/reject`, `GET|PUT /hrd/karyawan`, `PUT /hrd/karyawan/settings`, `GET|POST|PUT|DELETE /hrd/stations`, `GET|POST|PUT|DELETE /hrd/holidays`, `GET /hrd/laporan`, `GET /hrd/laporan/export` *(middleware `role:hrd`)*
+- Modul **CAR & MPR**: `/car`, `/car/ajukan`, `/car/{car}/cetak`, `/car/{car}/pdf`, `/car/{car}/upload-scan`, `/mpr`, `/mpr/ajukan`, `/mpr/{mpr}/cetak`, `/mpr/{mpr}/pdf`, `/mpr/{mpr}/upload-scan`, serta review HRD di `/hrd/car` & `/hrd/mpr`.
 
 ---
 
@@ -128,11 +141,20 @@ flowchart LR
      DB_USERNAME=root
      DB_PASSWORD=
      ```
-3. **Jalankan migrasi, seeder, dan storage link**:
-   ```powershell
-   php artisan migrate:fresh --seed
-   php artisan storage:link
-   ```
+3. **Jalankan migrasi & storage link**:
+   - **Untuk Production (tanpa seeder & tanpa akun demo)**:
+     Seluruh data master (2 role, 4 stasiun, 4 jenis cuti, 11 sub cuti, dan libur nasional baseline) sudah masuk otomatis lewat migrasi backend:
+     ```powershell
+     php artisan migrate --force
+     php artisan storage:link
+     php artisan user:make-hrd email.hrd@umbulan.co.id
+     ```
+   - **Untuk Development / Demo Lokal (dengan akun user demo)**:
+     ```powershell
+     php artisan migrate:fresh --seed
+     php artisan storage:link
+     ```
+   - **Kalender Libur Nasional Otomatis & Terkendali HRD**: Saat memasuki tahun baru (2028+), `HolidayService` otomatis melengkapi 5 tanggal merah tetap dan mencoba menarik draf libur nasional dari `APIHariLibur_V2` dengan cooldown cache (tanpa menimpa entri `manual_admin` HRD), serta didukung scheduler `php artisan holidays:sync`.
 4. **Menjalankan di Laragon**:
    - Pastikan `DocumentRoot` virtual host `erpumbulanv2.test` mengarah ke `.../ERPumbulanV2/public` (jika baru selesai install, klik **Stop → Start All** pada Laragon agar virtual host otomatis mengarah ke folder `public/`).
    - Akses aplikasi melalui `http://erpumbulanv2.test` (atau jalankan `php artisan serve` untuk akses via `http://127.0.0.1:8000`).
@@ -141,18 +163,18 @@ flowchart LR
 
 ## 5. Akun Demo & Pengujian
 
-### Akun Bawaan (`MasterDataSeeder`)
+### Akun Bawaan (`MasterDataSeeder` — Khusus Non-Production)
 Password seluruh akun demo: `password`
 
-| Peran | Nama | Email | Jabatan | Saldo Awal |
-| :--- | :--- | :--- | :--- | :--- |
-| **Karyawan** | Yoga | `yoga@umbulan.local` | Operator Transmisi & Produksi | 2 (Thn Lalu) + 12 (Thn Kini) = 14 Hari |
-| **Atasan** | Budi Santoso | `atasan@umbulan.local` | Supervisor Transmisi Umbulan | 1 + 12 = 13 Hari |
-| **Atasan (Mgr)** | Hendra Wijaya | `manager@umbulan.local` | Manager Operasional | 0 + 12 = 12 Hari |
-| **Staff HRD** | Siti Rahmawati | `hrd@umbulan.local` | Staff HRD / SDM | 0 + 12 = 12 Hari |
+| Peran | Nama | Email | Jabatan | Jadwal Kerja | Saldo Awal |
+| :--- | :--- | :--- | :--- | :--- | :--- |
+| **Karyawan** | Yoga | `yoga@umbulan.local` | `OPERATOR (Umbulan)` | Reguler (Senin–Jumat) | 12 Hari (Reset tahunan) |
+| **Karyawan** | Budi Santoso | `budi@umbulan.local` | `SPV OPERATOR (Umbulan)` | Roster (Rotasi Selasa Pagi) | 12 Hari (Reset tahunan) |
+| **Karyawan** | Hendra Wijaya | `manager@umbulan.local` | `GENERAL MANAGER` | Reguler (Senin–Jumat) | 12 Hari (Reset tahunan) |
+| **Staff HRD** | Siti Rahmawati | `hrd@umbulan.local` | `HRD` | Reguler (Senin–Jumat) | 12 Hari (Reset tahunan) |
 
 ### Menjalankan Automated Tests
 ```powershell
 php artisan test
 ```
-Suite pengujian mencakup `tests/Feature/AuthTest.php`, `tests/Feature/CutiWorkflowTest.php`, dan `tests/Feature/ExampleTest.php` yang memverifikasi autentikasi, proteksi middleware role, kalkulasi hari, cetak formulir & PDF, validasi upload scan, serta approval/penolakan HRD dan keamanan pemotongan saldo.
+Suite pengujian mencakup `tests/Feature/MasterMigrationDataTest.php`, `tests/Feature/AuthTest.php`, `tests/Feature/CutiWorkflowTest.php`, `tests/Feature/ScheduleAndHrdAdminTest.php`, dan `tests/Feature/ExampleTest.php` yang memverifikasi injeksi master data otomatis via migrasi tanpa seeder, 2 role (User & HRD), registrasi, jadwal kerja Reguler/Roster (`ON/OFF/CUTI`), kalkulasi hari kerja bebas akhir pekan & libur nasional, edit/ajukan ulang cuti, manajemen karyawan/libur/export CSV HRD, notifikasi database, cetak formulir & PDF, validasi upload scan, serta approval/penolakan HRD dan keamanan pemotongan saldo.

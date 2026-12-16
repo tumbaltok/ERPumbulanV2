@@ -28,9 +28,14 @@ class UserFactory extends Factory
             'gender' => 'Laki-laki',
             'role_id' => Role::where('slug', Role::SLUG_KARYAWAN)->value('id'),
             'station_id' => Station::value('id'),
+            'schedule_type' => 'normal',
+            'normal_work_days' => ['Mon', 'Tue', 'Wed', 'Thu', 'Fri'],
+            'normal_check_in' => '07:00:00',
+            'normal_check_out' => '16:00:00',
             'sisa_cuti_tahun_lalu' => 0,
             'kuota_cuti_tahun_berjalan' => 12,
             'sisa_cuti_tahun_berjalan' => 12,
+            'cuti_quota_year' => (int) now()->year,
             'remember_token' => Str::random(10),
         ];
     }

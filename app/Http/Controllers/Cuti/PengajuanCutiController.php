@@ -7,9 +7,13 @@ use App\Http\Requests\Cuti\StorePengajuanCutiRequest;
 use App\Http\Requests\Cuti\UploadScanCutiRequest;
 use App\Models\JenisCuti;
 use App\Models\PengajuanCuti;
+use App\Models\Role;
 use App\Models\SubCuti;
 use App\Models\User;
+use App\Notifications\PengajuanCutiStatusNotification;
 use App\Services\CutiService;
+use App\Services\HolidayService;
+use App\Services\ScheduleService;
 use Barryvdh\DomPDF\Facade\Pdf;
 use Carbon\Carbon;
 use Illuminate\Http\JsonResponse;
@@ -24,14 +28,18 @@ use Symfony\Component\HttpFoundation\Response;
 
 class PengajuanCutiController extends Controller
 {
-    public function __construct(protected CutiService $cutiService)
-    {
+    public function __construct(
+        protected CutiService $cutiService,
+        protected ScheduleService $scheduleService,
+        protected HolidayService $holidayService
+    ) {
     }
 
     public function index(Request $request): View
     {
         /** @var User $user */
         $user = Auth::user()->load(['role', 'station']);
+        $this->cutiService->ensureCurrentYearQuota($user);
         $statusFilter = $request->query('status', 'all');
 
         $allUserLeaves = PengajuanCuti::with(['jenisCuti', 'subCuti', 'hrdValidator'])
@@ -57,59 +65,31 @@ class PengajuanCutiController extends Controller
     public function create(): View
     {
         /** @var User $user */
-        $user = Auth::user()->load(['role', 'station', 'atasanLangsung', 'atasanDua']);
+        $user = Auth::user()->load(['role', 'station']);
+        $this->cutiService->ensureCurrentYearQuota($user);
 
-        $jenisCutis = JenisCuti::with(['subCutis' => fn ($q) => $q->orderBy('id')])
-            ->orderBy('id')
-            ->get()
-            ->filter(fn (JenisCuti $j) => $j->isAllowedForUser($user))
-            ->map(function (JenisCuti $j) use ($user): JenisCuti {
-                $filteredSubs = $j->subCutis
-                    ->filter(fn (SubCuti $s) => $s->isAllowedForUser($user))
-                    ->values();
-                $j->setRelation('subCutis', $filteredSubs);
-
-                return $j;
-            })
-            ->values();
-
-        $daftarAtasan = User::with('role')
-            ->where('id', '!=', $user->id)
-            ->whereHas('role', fn ($q) => $q->where('is_supervisor', true))
-            ->orderBy('name')
-            ->get();
-
-        $pendingPotongSaldo = (int) PengajuanCuti::with(['jenisCuti', 'subCuti'])
-            ->where('user_id', $user->id)
-            ->whereIn('status', [
-                PengajuanCuti::STATUS_DRAFT,
-                PengajuanCuti::STATUS_MENUNGGU_UPLOAD_TTD,
-                PengajuanCuti::STATUS_MENUNGGU_APPROVAL_HRD,
-            ])
-            ->get()
-            ->filter(fn (PengajuanCuti $item) => $item->apakahMemotongSaldo())
-            ->sum('total_hari');
-
-        return view('cuti.create', compact('user', 'jenisCutis', 'daftarAtasan', 'pendingPotongSaldo'));
+        return view('cuti.create', $this->buildFormViewData($user));
     }
 
     public function store(StorePengajuanCutiRequest $request): RedirectResponse
     {
         /** @var User $user */
         $user = Auth::user();
+        $this->cutiService->ensureCurrentYearQuota($user);
         $validated = $request->validated();
 
         $jenisCuti = JenisCuti::findOrFail($validated['jenis_cuti_id']);
-        $subCuti = ! empty($validated['sub_cuti_id']) ? SubCuti::find($validated['sub_cuti_id']) : null;
+        $subCuti = $this->resolveSubCuti($jenisCuti, $validated['sub_cuti_id'] ?? null);
+        $subCutiId = $subCuti?->id;
 
         $mulai = Carbon::parse($validated['tanggal_mulai'])->startOfDay();
         $selesai = Carbon::parse($validated['tanggal_selesai'])->startOfDay();
 
-        $totalHari = $this->cutiService->hitungTotalHari($mulai, $selesai, $jenisCuti);
+        $totalHari = $this->cutiService->hitungTotalHari($mulai, $selesai, $jenisCuti, $user);
 
         if ($totalHari <= 0) {
             return back()
-                ->withErrors(['tanggal_mulai' => 'Rentang tanggal yang dipilih tidak memiliki hari kerja efektif (hanya jatuh pada akhir pekan).'])
+                ->withErrors(['tanggal_mulai' => 'Rentang tanggal yang dipilih tidak memiliki hari kerja efektif (hanya jatuh pada hari libur/off).'])
                 ->withInput();
         }
 
@@ -117,63 +97,23 @@ class PengajuanCutiController extends Controller
         $statusAwal = $validated['submit_action'] ?? PengajuanCuti::STATUS_MENUNGGU_UPLOAD_TTD;
 
         try {
-            $pengajuan = DB::transaction(function () use ($user, $validated, $mulai, $selesai, $totalHari, $memotongSaldo, $statusAwal): PengajuanCuti {
+            $pengajuan = DB::transaction(function () use ($user, $validated, $subCuti, $subCutiId, $mulai, $selesai, $totalHari, $memotongSaldo, $statusAwal): PengajuanCuti {
                 /** @var User $lockedUser */
                 $lockedUser = User::whereKey($user->id)->lockForUpdate()->firstOrFail();
+                $this->cutiService->applyAnnualResetIfNeeded($lockedUser, (int) now()->year);
 
-                // Cek kecukupan kuota jika jenis cuti memotong saldo
-                if ($memotongSaldo) {
-                    $pendingHari = (int) PengajuanCuti::with(['jenisCuti', 'subCuti'])
-                        ->where('user_id', $lockedUser->id)
-                        ->whereIn('status', [
-                            PengajuanCuti::STATUS_DRAFT,
-                            PengajuanCuti::STATUS_MENUNGGU_UPLOAD_TTD,
-                            PengajuanCuti::STATUS_MENUNGGU_APPROVAL_HRD,
-                        ])
-                        ->lockForUpdate()
-                        ->get()
-                        ->filter(fn (PengajuanCuti $p) => $p->apakahMemotongSaldo())
-                        ->sum('total_hari');
-
-                    $sisaEfektif = $lockedUser->total_sisa_cuti - $pendingHari;
-
-                    if ($sisaEfektif < $totalHari) {
-                        throw new \DomainException(
-                            "Sisa kuota cuti efektif Anda tidak mencukupi (Sisa efektif: {$sisaEfektif} hari, pengajuan: {$totalHari} hari)."
-                        );
-                    }
-                }
-
-                // Cek bentrok tanggal dengan pengajuan aktif/disetujui
-                $bentrok = PengajuanCuti::where('user_id', $lockedUser->id)
-                    ->whereIn('status', [
-                        PengajuanCuti::STATUS_MENUNGGU_UPLOAD_TTD,
-                        PengajuanCuti::STATUS_MENUNGGU_APPROVAL_HRD,
-                        PengajuanCuti::STATUS_APPROVED,
-                    ])
-                    ->where(function ($q) use ($mulai, $selesai): void {
-                        $q->whereDate('tanggal_mulai', '<=', $selesai->toDateString())
-                            ->whereDate('tanggal_selesai', '>=', $mulai->toDateString());
-                    })
-                    ->lockForUpdate()
-                    ->exists();
-
-                if ($bentrok) {
-                    throw new \DomainException('Terdapat pengajuan cuti lain yang masih aktif atau sudah disetujui pada rentang tanggal tersebut.');
-                }
+                $this->assertQuotaAndNoOverlap($lockedUser, $subCuti, $mulai, $selesai, $totalHari, $memotongSaldo);
 
                 return PengajuanCuti::create([
                     'nomor_pengajuan' => PengajuanCuti::generateNomorPengajuan(),
                     'user_id' => $lockedUser->id,
                     'jenis_cuti_id' => $validated['jenis_cuti_id'],
-                    'sub_cuti_id' => $validated['sub_cuti_id'] ?? null,
+                    'sub_cuti_id' => $subCutiId,
                     'tanggal_mulai' => $mulai->toDateString(),
                     'tanggal_selesai' => $selesai->toDateString(),
                     'total_hari' => $totalHari,
                     'tunjangan_cuti' => array_key_exists('tunjangan_cuti', $validated) ? (bool) $validated['tunjangan_cuti'] : null,
                     'alasan_cuti' => $validated['alasan_cuti'],
-                    'approver_level_1_id' => $validated['approver_level_1_id'] ?? $lockedUser->atasan_langsung_id,
-                    'approver_level_2_id' => $validated['approver_level_2_id'] ?? $lockedUser->atasan_dua_id,
                     'status' => $statusAwal,
                 ]);
             });
@@ -186,6 +126,117 @@ class PengajuanCutiController extends Controller
             ->with('success', 'Pengajuan cuti berhasil disimpan! Silakan cetak formulir untuk meminta tanda tangan atasan, lalu unggah hasil scan dan ajukan ke HRD.');
     }
 
+    public function edit(PengajuanCuti $pengajuan): View|RedirectResponse
+    {
+        /** @var User $user */
+        $user = Auth::user()->load(['role', 'station']);
+
+        if ((int) $pengajuan->user_id !== (int) $user->id) {
+            abort(403, 'Anda tidak memiliki hak akses untuk mengubah pengajuan ini.');
+        }
+
+        if (! $pengajuan->canEdit()) {
+            return redirect()
+                ->route('cuti.show', $pengajuan)
+                ->with('error', 'Pengajuan yang sudah dikirim ke HRD atau selesai diproses tidak dapat diubah.');
+        }
+
+        $pengajuan->loadMissing('hrdValidator');
+
+        return view('cuti.edit', array_merge(
+            $this->buildFormViewData($user, $pengajuan->id),
+            ['pengajuan' => $pengajuan]
+        ));
+    }
+
+    public function update(StorePengajuanCutiRequest $request, PengajuanCuti $pengajuan): RedirectResponse
+    {
+        /** @var User $user */
+        $user = Auth::user();
+
+        if ((int) $pengajuan->user_id !== (int) $user->id) {
+            abort(403, 'Anda tidak memiliki hak akses untuk mengubah pengajuan ini.');
+        }
+
+        if (! $pengajuan->canEdit()) {
+            return redirect()
+                ->route('cuti.show', $pengajuan)
+                ->with('error', 'Pengajuan ini sudah tidak dapat diubah.');
+        }
+
+        $validated = $request->validated();
+        $jenisCuti = JenisCuti::findOrFail($validated['jenis_cuti_id']);
+        $subCuti = $this->resolveSubCuti($jenisCuti, $validated['sub_cuti_id'] ?? null);
+        $subCutiId = $subCuti?->id;
+
+        $mulai = Carbon::parse($validated['tanggal_mulai'])->startOfDay();
+        $selesai = Carbon::parse($validated['tanggal_selesai'])->startOfDay();
+
+        $totalHari = $this->cutiService->hitungTotalHari($mulai, $selesai, $jenisCuti, $user);
+
+        if ($totalHari <= 0) {
+            return back()
+                ->withErrors(['tanggal_mulai' => 'Rentang tanggal yang dipilih tidak memiliki hari kerja efektif (hanya jatuh pada hari libur/off).'])
+                ->withInput();
+        }
+
+        $memotongSaldo = $this->cutiService->apakahMemotongSaldo($jenisCuti, $subCuti);
+        $wasRejected = false;
+        $oldScanPath = null;
+
+        try {
+            DB::transaction(function () use ($user, $pengajuan, $validated, $subCuti, $subCutiId, $mulai, $selesai, $totalHari, $memotongSaldo, &$wasRejected, &$oldScanPath): void {
+                /** @var User $lockedUser */
+                $lockedUser = User::whereKey($user->id)->lockForUpdate()->firstOrFail();
+                $this->cutiService->applyAnnualResetIfNeeded($lockedUser, (int) now()->year);
+
+                /** @var PengajuanCuti $lockedPengajuan */
+                $lockedPengajuan = PengajuanCuti::whereKey($pengajuan->id)->lockForUpdate()->firstOrFail();
+
+                if (! $lockedPengajuan->canEdit()) {
+                    throw new \DomainException('Pengajuan ini sudah tidak berada pada status yang dapat diubah.');
+                }
+
+                $this->assertQuotaAndNoOverlap($lockedUser, $subCuti, $mulai, $selesai, $totalHari, $memotongSaldo, $lockedPengajuan->id);
+
+                $wasRejected = $lockedPengajuan->status === PengajuanCuti::STATUS_REJECTED;
+                $oldScanPath = $wasRejected ? $lockedPengajuan->scan_dokumen_path : null;
+
+                $payload = [
+                    'jenis_cuti_id' => $validated['jenis_cuti_id'],
+                    'sub_cuti_id' => $subCutiId,
+                    'tanggal_mulai' => $mulai->toDateString(),
+                    'tanggal_selesai' => $selesai->toDateString(),
+                    'total_hari' => $totalHari,
+                    'alasan_cuti' => $validated['alasan_cuti'],
+                    'status' => $wasRejected
+                        ? PengajuanCuti::STATUS_REJECTED
+                        : ($validated['submit_action'] ?? PengajuanCuti::STATUS_MENUNGGU_UPLOAD_TTD),
+                ];
+
+                if ($wasRejected) {
+                    $payload = array_merge($payload, $lockedPengajuan->scanResetAttributes());
+                }
+
+                $lockedPengajuan->update($payload);
+            });
+        } catch (\DomainException $e) {
+            return back()->withErrors(['error' => $e->getMessage()])->withInput();
+        }
+
+        if ($wasRejected && $oldScanPath && Storage::disk('public')->exists($oldScanPath)) {
+            Storage::disk('public')->delete($oldScanPath);
+        }
+
+        $message = $wasRejected
+            ? 'Revisi pengajuan cuti berhasil disimpan. Silakan cetak ulang formulir untuk tanda tangan atasan, lalu gunakan tombol Upload Ulang / Ajukan Ulang ke HRD.'
+            : 'Perubahan pengajuan cuti berhasil disimpan. Silakan cetak ulang formulir jika ada perubahan tanggal.';
+
+        return redirect()
+            ->route('cuti.show', $pengajuan)
+            ->with('success', $message);
+    }
+
     public function show(PengajuanCuti $pengajuan): View
     {
         $this->authorizeView($pengajuan);
@@ -195,8 +246,6 @@ class PengajuanCutiController extends Controller
             'user.station',
             'jenisCuti',
             'subCuti',
-            'approverLevel1.role',
-            'approverLevel2.role',
             'hrdValidator.role',
         ]);
 
@@ -260,6 +309,9 @@ class PengajuanCutiController extends Controller
                     'scan_uploaded_at' => now(),
                     'submitted_to_hrd_at' => now(),
                     'status' => PengajuanCuti::STATUS_MENUNGGU_APPROVAL_HRD,
+                    'hrd_validator_id' => null,
+                    'hrd_rejected_at' => null,
+                    'catatan_hrd' => null,
                     'catatan_penolakan' => null,
                 ]);
 
@@ -274,6 +326,21 @@ class PengajuanCutiController extends Controller
         } catch (\Throwable $e) {
             Storage::disk('public')->delete($storedPath);
             throw $e;
+        }
+
+        $pengajuan->refresh()->loadMissing(['user', 'jenisCuti']);
+        $hrdUsers = User::where('is_active', true)
+            ->where('id', '!=', $user->id)
+            ->whereHas('role', fn ($q) => $q->where('slug', Role::SLUG_HRD))
+            ->get();
+
+        foreach ($hrdUsers as $hrdUser) {
+            $hrdUser->notify(new PengajuanCutiStatusNotification(
+                $pengajuan,
+                'Pengajuan Cuti Baru Masuk ke Antrean HRD',
+                "{$user->name} mengajukan {$pengajuan->jenisCuti?->name_cuti} ({$pengajuan->total_hari} hari) beserta scan form bertanda tangan atasan.",
+                route('hrd.cuti.show', $pengajuan)
+            ));
         }
 
         return redirect()
@@ -316,6 +383,7 @@ class PengajuanCutiController extends Controller
                 'memotong_saldo' => $sub->memotong_saldo ?? $jenisCuti->memotong_saldo,
                 'butuh_surat_dokter' => $sub->butuh_surat_dokter,
                 'keterangan_opsional' => $sub->keterangan_opsional,
+                'is_haid' => $sub->isHaid(),
             ]);
 
         return response()->json($subs);
@@ -330,8 +398,8 @@ class PengajuanCutiController extends Controller
             abort(403);
         }
 
-        if (! $pengajuan->canUploadScan()) {
-            return back()->with('error', 'Pengajuan yang sudah dikirim ke HRD atau sudah diproses tidak dapat dihapus.');
+        if (! $pengajuan->canEdit()) {
+            return back()->with('error', 'Pengajuan yang sudah dikirim ke HRD atau sudah selesai diproses tidak dapat dihapus.');
         }
 
         if ($pengajuan->scan_dokumen_path && Storage::disk('public')->exists($pengajuan->scan_dokumen_path)) {
@@ -349,13 +417,9 @@ class PengajuanCutiController extends Controller
         $user = Auth::user();
 
         $isOwner = (int) $pengajuan->user_id === (int) $user->id;
-        $isAssignedApprover = (int) $pengajuan->approver_level_1_id === (int) $user->id
-            || (int) $pengajuan->approver_level_2_id === (int) $user->id
-            || (int) $pengajuan->user?->atasan_langsung_id === (int) $user->id
-            || (int) $pengajuan->user?->atasan_dua_id === (int) $user->id;
         $isHrd = $user->isHrd();
 
-        if (! $isOwner && ! $isAssignedApprover && ! $isHrd) {
+        if (! $isOwner && ! $isHrd) {
             abort(403, 'Anda tidak memiliki wewenang untuk mengakses pengajuan cuti ini.');
         }
     }
@@ -368,25 +432,156 @@ class PengajuanCutiController extends Controller
         $pengajuan->loadMissing([
             'user.role',
             'user.station',
-            'user.atasanLangsung.role',
-            'user.atasanDua.role',
             'jenisCuti',
             'subCuti',
-            'approverLevel1.role',
-            'approverLevel2.role',
             'hrdValidator.role',
         ]);
 
-        $approverLevel1 = $pengajuan->approverLevel1 ?? $pengajuan->user?->atasanLangsung;
-        $approverLevel2 = $pengajuan->approverLevel2 ?? $pengajuan->user?->atasanDua ?? $approverLevel1;
         $ringkasanSaldo = $this->cutiService->hitungRingkasanSaldo($pengajuan);
 
         return [
             'pengajuan' => $pengajuan,
-            'approverLevel1' => $approverLevel1,
-            'approverLevel2' => $approverLevel2,
             'ringkasanSaldo' => $ringkasanSaldo,
             'isPdf' => $isPdf,
         ];
+    }
+
+    /**
+     * @return array<string, mixed>
+     */
+    private function buildFormViewData(User $user, ?int $excludePengajuanId = null): array
+    {
+        $jenisCutis = JenisCuti::with(['subCutis' => fn ($q) => $q->orderBy('id')])
+            ->orderBy('id')
+            ->get()
+            ->filter(fn (JenisCuti $j) => $j->isAllowedForUser($user))
+            ->map(function (JenisCuti $j) use ($user): JenisCuti {
+                $supportsSubCuti = in_array($j->kode_cuti, [JenisCuti::KODE_IJIN, JenisCuti::KODE_MELAHIRKAN], true);
+                $filteredSubs = $supportsSubCuti
+                    ? $j->subCutis->filter(fn (SubCuti $s) => $s->isAllowedForUser($user))->values()
+                    : collect();
+                $j->setRelation('subCutis', $filteredSubs);
+
+                return $j;
+            })
+            ->values();
+
+        $pendingPotongSaldo = (int) PengajuanCuti::with(['jenisCuti', 'subCuti'])
+            ->where('user_id', $user->id)
+            ->when($excludePengajuanId, fn ($q) => $q->where('id', '!=', $excludePengajuanId))
+            ->whereIn('status', [
+                PengajuanCuti::STATUS_DRAFT,
+                PengajuanCuti::STATUS_MENUNGGU_UPLOAD_TTD,
+                PengajuanCuti::STATUS_MENUNGGU_APPROVAL_HRD,
+            ])
+            ->get()
+            ->filter(fn (PengajuanCuti $item) => $item->apakahMemotongSaldo())
+            ->sum('total_hari');
+
+        $currentYear = now()->year;
+        $holidays = array_replace(
+            $this->holidayService->getNationalHolidays($currentYear - 1),
+            $this->holidayService->getNationalHolidays($currentYear),
+            $this->holidayService->getNationalHolidays($currentYear + 1)
+        );
+
+        $rosterOffDates = $this->scheduleService->getRosterOffDates(
+            $user,
+            now()->subMonths(2)->startOfDay(),
+            now()->addYear()->endOfDay()
+        );
+
+        $workingStatus = $this->scheduleService->getWorkingStatusText($user);
+        $todaySchedule = $this->scheduleService->getTodaySchedule($user);
+        $carryOverMaxMonth = $this->cutiService->getCarryOverMaxMonth();
+        $carryOverMaxMonthName = $this->cutiService->getMonthNameIndonesian($carryOverMaxMonth);
+        $carryOverActive = $this->cutiService->isCarryOverPeriodActive();
+        $haidMonthlyUsage = $this->cutiService->getHaidMonthlyUsageMap($user, $excludePengajuanId);
+        $haidMonthlyQuota = CutiService::HAID_MONTHLY_QUOTA;
+
+        return compact(
+            'user',
+            'jenisCutis',
+            'pendingPotongSaldo',
+            'holidays',
+            'rosterOffDates',
+            'workingStatus',
+            'todaySchedule',
+            'carryOverMaxMonth',
+            'carryOverMaxMonthName',
+            'carryOverActive',
+            'haidMonthlyUsage',
+            'haidMonthlyQuota'
+        );
+    }
+
+    private function resolveSubCuti(JenisCuti $jenisCuti, mixed $subCutiId): ?SubCuti
+    {
+        $supportsSubCuti = in_array($jenisCuti->kode_cuti, [JenisCuti::KODE_IJIN, JenisCuti::KODE_MELAHIRKAN], true);
+        $resolvedId = $supportsSubCuti ? ($subCutiId ? (int) $subCutiId : null) : null;
+
+        return $resolvedId ? SubCuti::find($resolvedId) : null;
+    }
+
+    private function assertQuotaAndNoOverlap(
+        User $lockedUser,
+        ?SubCuti $subCuti,
+        Carbon $mulai,
+        Carbon $selesai,
+        int $totalHari,
+        bool $memotongSaldo,
+        ?int $excludePengajuanId = null
+    ): void {
+        $this->cutiService->assertHaidMonthlyQuota(
+            $lockedUser,
+            $subCuti,
+            $mulai,
+            $selesai,
+            $totalHari,
+            $excludePengajuanId,
+            lockForUpdate: true
+        );
+
+        if ($memotongSaldo) {
+            $pendingHari = (int) PengajuanCuti::with(['jenisCuti', 'subCuti'])
+                ->where('user_id', $lockedUser->id)
+                ->when($excludePengajuanId, fn ($q) => $q->where('id', '!=', $excludePengajuanId))
+                ->whereIn('status', [
+                    PengajuanCuti::STATUS_DRAFT,
+                    PengajuanCuti::STATUS_MENUNGGU_UPLOAD_TTD,
+                    PengajuanCuti::STATUS_MENUNGGU_APPROVAL_HRD,
+                ])
+                ->lockForUpdate()
+                ->get()
+                ->filter(fn (PengajuanCuti $p) => $p->apakahMemotongSaldo())
+                ->sum('total_hari');
+
+            $sisaTersediaUntukTanggal = $this->cutiService->getAvailableQuotaForDate($lockedUser, $mulai);
+            $sisaEfektif = $sisaTersediaUntukTanggal - $pendingHari;
+
+            if ($sisaEfektif < $totalHari) {
+                throw new \DomainException(
+                    "Sisa kuota cuti efektif Anda tidak mencukupi (Sisa efektif: {$sisaEfektif} hari, pengajuan: {$totalHari} hari)."
+                );
+            }
+        }
+
+        $bentrok = PengajuanCuti::where('user_id', $lockedUser->id)
+            ->when($excludePengajuanId, fn ($q) => $q->where('id', '!=', $excludePengajuanId))
+            ->whereIn('status', [
+                PengajuanCuti::STATUS_MENUNGGU_UPLOAD_TTD,
+                PengajuanCuti::STATUS_MENUNGGU_APPROVAL_HRD,
+                PengajuanCuti::STATUS_APPROVED,
+            ])
+            ->where(function ($q) use ($mulai, $selesai): void {
+                $q->whereDate('tanggal_mulai', '<=', $selesai->toDateString())
+                    ->whereDate('tanggal_selesai', '>=', $mulai->toDateString());
+            })
+            ->lockForUpdate()
+            ->exists();
+
+        if ($bentrok) {
+            throw new \DomainException('Terdapat pengajuan cuti lain yang masih aktif atau sudah disetujui pada rentang tanggal tersebut.');
+        }
     }
 }

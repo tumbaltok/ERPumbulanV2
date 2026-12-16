@@ -91,14 +91,14 @@
                             <span class="text-[8px] text-white/60 block">Jabatan & Unit</span>
                         </div>
                         <div class="p-2 rounded-xl bg-white/5 border border-white/10">
-                            <span class="text-[8px] text-cyan-200/80 uppercase tracking-wider block font-semibold">Kuota Cuti</span>
-                            <span class="text-xs font-black text-white font-mono">Terintegrasi</span>
-                            <span class="text-[8px] text-white/60 block">Tahun Lalu & Kini</span>
+                            <span class="text-[8px] text-cyan-200/80 uppercase tracking-wider block font-semibold">Jadwal Kerja</span>
+                            <span class="text-xs font-black text-white font-mono">Reguler/Roster</span>
+                            <span class="text-[8px] text-white/60 block">Deteksi ON/OFF</span>
                         </div>
                         <div class="p-2 rounded-xl bg-white/5 border border-white/10">
-                            <span class="text-[8px] text-cyan-200/80 uppercase tracking-wider block font-semibold">Hak Akses</span>
-                            <span class="text-xs font-black text-emerald-300 font-mono">Berbasis Role</span>
-                            <span class="text-[8px] text-white/60 block">Staf / Atasan / HRD</span>
+                            <span class="text-[8px] text-cyan-200/80 uppercase tracking-wider block font-semibold">Kuota Awal</span>
+                            <span class="text-xs font-black text-emerald-300 font-mono">12 Hari/Thn</span>
+                            <span class="text-[8px] text-white/60 block">Dikelola HRD</span>
                         </div>
                     </div>
                 </div>
@@ -121,7 +121,7 @@
                             <i class="fa-solid fa-id-card-clip text-[10px]"></i> Formulir Akun Resmi
                         </div>
                         <h2 class="text-2xl sm:text-3xl font-extrabold text-slate-800 tracking-tight">Registrasi Karyawan</h2>
-                        <p class="text-slate-500 text-xs sm:text-sm mt-0.5">Lengkapi data profil kepegawaian & saldo cuti awal Anda.</p>
+                        <p class="text-slate-500 text-xs sm:text-sm mt-0.5">Lengkapi data profil kepegawaian & pola jadwal kerja Anda.</p>
                     </div>
                 </div>
 
@@ -139,7 +139,7 @@
                     </div>
                 @endif
 
-                <form id="registerForm" class="space-y-5" method="POST" action="{{ route('register.post') }}" enctype="multipart/form-data">
+                <form id="registerForm" class="space-y-5" method="POST" action="{{ route('register.post') }}">
                     @csrf
 
                     {{-- Seksi 1: Identitas Karyawan --}}
@@ -168,7 +168,7 @@
                                     </div>
                                     <input type="email" id="email" name="email" value="{{ old('email') }}" required
                                         class="block w-full pl-9 pr-3 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-slate-800 placeholder-slate-400 text-xs sm:text-sm focus:ring-2 focus:ring-sky-500 focus:border-sky-500 focus:bg-white focus:outline-none"
-                                        placeholder="nama@umbulan.local">
+                                        placeholder="nama@umbulan.com">
                                 </div>
                             </div>
 
@@ -203,33 +203,21 @@
                         </div>
                     </div>
 
-                    {{-- Seksi 2: Penempatan, Jabatan & Role --}}
+                    {{-- Seksi 2: Penempatan & Jabatan --}}
                     <div class="border-b border-slate-100 pb-4">
                         <span class="text-xs font-bold text-sky-600 uppercase tracking-wider block mb-3">
-                            <i class="fa-solid fa-network-wired mr-1"></i> Penempatan, Jabatan & Hak Akses
+                            <i class="fa-solid fa-network-wired mr-1"></i> Penempatan & Struktur Kerja
                         </span>
-                        <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+                        <div class="grid grid-cols-1 gap-4">
                             <div>
-                                <label for="job_title" class="block text-xs font-semibold text-slate-700 uppercase tracking-wider mb-1.5">Bagian / Jabatan (Job Title) <span class="text-rose-500">*</span></label>
-                                <div class="relative">
-                                    <div class="absolute inset-y-0 left-0 pl-3 flex items-center pointer-events-none text-slate-400">
-                                        <i class="fa-solid fa-briefcase text-xs"></i>
-                                    </div>
-                                    <input type="text" id="job_title" name="job_title" value="{{ old('job_title') }}" required
-                                        class="block w-full pl-9 pr-3 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-slate-800 placeholder-slate-400 text-xs sm:text-sm focus:ring-2 focus:ring-sky-500 focus:border-sky-500 focus:bg-white focus:outline-none"
-                                        placeholder="Contoh: Operator Produksi">
-                                </div>
-                            </div>
-
-                            <div>
-                                <label for="station_id" class="block text-xs font-semibold text-slate-700 uppercase tracking-wider mb-1.5">Lokasi Kerja (Station) <span class="text-rose-500">*</span></label>
+                                <label for="station_id" class="block text-xs font-semibold text-slate-700 uppercase tracking-wider mb-1.5">Penempatan / Lokasi Kerja (Station) <span class="text-rose-500">*</span></label>
                                 <div class="relative">
                                     <div class="absolute inset-y-0 left-0 pl-3 flex items-center pointer-events-none text-slate-400">
                                         <i class="fa-solid fa-location-dot text-xs"></i>
                                     </div>
                                     <select id="station_id" name="station_id" required
                                         class="block w-full pl-9 pr-8 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-slate-800 text-xs sm:text-sm focus:ring-2 focus:ring-sky-500 focus:border-sky-500 focus:bg-white focus:outline-none appearance-none cursor-pointer">
-                                        <option value="" disabled {{ old('station_id') ? '' : 'selected' }}>Pilih Lokasi Kerja</option>
+                                        <option value="" disabled {{ old('station_id') ? '' : 'selected' }}>Pilih Tempat / Lokasi Kerja</option>
                                         @foreach($daftarStasiun as $stasiun)
                                             <option value="{{ $stasiun->id }}" {{ (string) old('station_id') === (string) $stasiun->id ? 'selected' : '' }}>
                                                 {{ $stasiun->name }}
@@ -242,80 +230,177 @@
                                 </div>
                             </div>
 
-                            <div>
-                                <label for="role_id" class="block text-xs font-semibold text-slate-700 uppercase tracking-wider mb-1.5">Peran Sistem (Role) <span class="text-rose-500">*</span></label>
-                                <div class="relative">
-                                    <div class="absolute inset-y-0 left-0 pl-3 flex items-center pointer-events-none text-slate-400">
-                                        <i class="fa-solid fa-user-shield text-xs"></i>
-                                    </div>
-                                    <select id="role_id" name="role_id" required
-                                        class="block w-full pl-9 pr-8 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-slate-800 text-xs sm:text-sm focus:ring-2 focus:ring-sky-500 focus:border-sky-500 focus:bg-white focus:outline-none appearance-none cursor-pointer">
-                                        @foreach($daftarRole as $role)
-                                            <option value="{{ $role->id }}" {{ (string) old('role_id', $daftarRole->firstWhere('slug', 'karyawan')?->id) === (string) $role->id ? 'selected' : '' }}>
-                                                {{ $role->role_name }}
-                                            </option>
-                                        @endforeach
-                                    </select>
-                                    <div class="absolute inset-y-0 right-0 flex items-center pr-3 pointer-events-none text-slate-400">
-                                        <i class="fa-solid fa-chevron-down text-[10px]"></i>
-                                    </div>
+                            {{-- Dropdown Pencarian Bagian / Jabatan (Selaras Project Umbulan) --}}
+                            <div class="relative" id="jobDropdownWrapper">
+                                <div class="flex items-center justify-between mb-1.5">
+                                    <label id="jobLabel" onclick="document.getElementById('jobDropdownTrigger')?.focus()" class="block text-xs font-semibold text-slate-700 uppercase tracking-wider cursor-pointer">
+                                        Bagian / Jabatan (Job Title) <span class="text-rose-500">*</span>
+                                    </label>
+                                    <span class="text-[10px] text-slate-400 font-medium">* Pilih 1 jabatan kerja</span>
                                 </div>
-                            </div>
 
-                            <div>
-                                <label for="atasan_langsung_id" class="block text-xs font-semibold text-slate-700 uppercase tracking-wider mb-1.5">Atasan Langsung</label>
                                 <div class="relative">
-                                    <div class="absolute inset-y-0 left-0 pl-3 flex items-center pointer-events-none text-slate-400">
-                                        <i class="fa-solid fa-user-tie text-xs"></i>
+                                    <div class="absolute inset-y-0 left-0 pl-3 flex items-center pointer-events-none text-slate-400 z-10">
+                                        <i class="fa-solid fa-briefcase text-xs"></i>
                                     </div>
-                                    <select id="atasan_langsung_id" name="atasan_langsung_id"
-                                        class="block w-full pl-9 pr-8 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-slate-800 text-xs sm:text-sm focus:ring-2 focus:ring-sky-500 focus:border-sky-500 focus:bg-white focus:outline-none appearance-none cursor-pointer">
-                                        <option value="">-- Pilih Atasan Langsung (Opsional) --</option>
-                                        @foreach($daftarAtasan as $atasan)
-                                            <option value="{{ $atasan->id }}" {{ (string) old('atasan_langsung_id') === (string) $atasan->id ? 'selected' : '' }}>
-                                                {{ $atasan->name }} ({{ $atasan->job_title }})
-                                            </option>
-                                        @endforeach
-                                    </select>
-                                    <div class="absolute inset-y-0 right-0 flex items-center pr-3 pointer-events-none text-slate-400">
-                                        <i class="fa-solid fa-chevron-down text-[10px]"></i>
+                                    <div id="jobDropdownTrigger"
+                                         tabindex="0"
+                                         role="combobox"
+                                         aria-haspopup="listbox"
+                                         aria-expanded="false"
+                                         aria-controls="jobDropdownPanel"
+                                         aria-labelledby="jobLabel"
+                                         onclick="toggleJobDropdown()"
+                                         onkeydown="handleJobTriggerKeydown(event)"
+                                         class="min-h-[42px] w-full pl-9 pr-3 py-1.5 bg-slate-50 hover:bg-white border border-slate-200 rounded-xl text-slate-800 text-xs sm:text-sm cursor-pointer transition-all flex items-center justify-between gap-2 select-none hover:border-slate-300 focus:outline-none focus:ring-2 focus:ring-sky-500 focus:border-sky-500 focus:bg-white shadow-2xs">
+                                        <div id="selectedJobPill" class="flex flex-wrap items-center gap-1.5 flex-1 min-w-0 py-0.5">
+                                            <span id="jobPlaceholder" class="text-slate-400 text-xs sm:text-sm py-1">Pilih 1 bagian / jabatan kerja...</span>
+                                        </div>
+                                        <div class="flex items-center gap-2 text-slate-400 shrink-0 pl-1">
+                                            <i id="jobChevronIcon" class="fa-solid fa-chevron-down text-[10px] transition-transform duration-200"></i>
+                                        </div>
                                     </div>
                                 </div>
+
+                                <div id="jobDropdownPanel" class="hidden absolute left-0 right-0 top-full mt-1.5 z-50 bg-white border border-slate-200 rounded-2xl shadow-xl p-3">
+                                    <div class="relative mb-2">
+                                        <div class="absolute inset-y-0 left-0 pl-3 flex items-center pointer-events-none text-slate-400">
+                                            <i class="fa-solid fa-magnifying-glass text-xs"></i>
+                                        </div>
+                                        <input type="text" id="jobSearchInput" onkeyup="filterJobList(this.value)" onkeydown="handleJobSearchKeydown(event)" placeholder="Cari nama jabatan (misal: OPERATOR, HRD, FINANCE)..."
+                                               class="w-full pl-8 pr-8 py-2 bg-slate-50 border border-slate-200 rounded-xl text-xs sm:text-sm text-slate-800 placeholder-slate-400 focus:outline-none focus:ring-2 focus:ring-sky-500 focus:border-sky-500 focus:bg-white transition-all">
+                                        <button type="button" onclick="clearJobSearch()" id="clearJobSearchBtn" class="hidden absolute inset-y-0 right-0 pr-2.5 flex items-center text-slate-400 hover:text-slate-600 cursor-pointer">
+                                            <i class="fa-solid fa-circle-xmark text-xs"></i>
+                                        </button>
+                                    </div>
+
+                                    <div class="flex items-center justify-between px-1 pb-2 border-b border-slate-100 text-[11px] text-slate-500">
+                                        <span id="jobFilterSummary" class="font-medium">Daftar Jabatan (Pilih 1):</span>
+                                        <button type="button" onclick="resetSelectedJob(event)" class="text-rose-500 hover:text-rose-600 font-semibold cursor-pointer text-[10px] flex items-center gap-1">
+                                            <i class="fa-solid fa-rotate-left text-[9px]"></i> Reset Pilihan
+                                        </button>
+                                    </div>
+
+                                    <div id="jobItemsContainer" class="max-h-52 overflow-y-auto space-y-1 pt-1.5 pr-0.5">
+                                        @php $oldJobTitle = (string) old('job_title', ''); @endphp
+                                        @foreach($daftarJobTitle as $idx => $jobOption)
+                                            <label class="job-item flex items-center justify-between p-2 rounded-xl hover:bg-sky-50 cursor-pointer transition-colors text-xs select-none" data-name="{{ strtolower($jobOption) }}">
+                                                <div class="flex items-center space-x-2.5 min-w-0">
+                                                    <input type="radio" name="job_title" value="{{ $jobOption }}" data-label="{{ $jobOption }}"
+                                                           {{ $oldJobTitle === $jobOption ? 'checked' : '' }}
+                                                           onchange="onJobSelectionChange(true)"
+                                                           onkeydown="if (event.key === 'Enter') { event.preventDefault(); this.checked = true; onJobSelectionChange(true); }"
+                                                           class="border-slate-300 text-sky-600 focus:ring-sky-500 w-4 h-4 cursor-pointer job-radio">
+                                                    <span class="font-medium text-slate-700 truncate">{{ $jobOption }}</span>
+                                                </div>
+                                                <span class="text-[10px] text-slate-400 font-mono">#{{ $idx + 1 }}</span>
+                                            </label>
+                                        @endforeach
+                                        <div id="noJobFound" class="hidden text-center py-4 text-xs text-slate-400">
+                                            <i class="fa-solid fa-magnifying-glass mb-1 block text-sm"></i>
+                                            Tidak ada jabatan yang cocok
+                                        </div>
+                                    </div>
+                                </div>
+                                <span id="job-selection-error" class="text-xs text-rose-500 mt-1 hidden font-semibold">* Silakan pilih 1 Bagian / Jabatan kerja.</span>
                             </div>
+                        </div>
+
+                        <div class="mt-3 px-3.5 py-2.5 rounded-xl bg-sky-50/80 border border-sky-200/80 text-[11px] text-sky-800 flex items-center gap-2">
+                            <i class="fa-solid fa-circle-info text-sky-600 shrink-0"></i>
+                            <span>Akun baru otomatis terdaftar sebagai <strong>Karyawan</strong> dengan kuota cuti tahunan awal <strong>12 hari</strong>. Penyesuaian role maupun atasan diatur oleh Staff HRD.</span>
                         </div>
                     </div>
 
-                    {{-- Seksi 3: Saldo Cuti & Tanda Tangan --}}
-                    <div class="border-b border-slate-100 pb-4">
-                        <span class="text-xs font-bold text-sky-600 uppercase tracking-wider block mb-3">
-                            <i class="fa-solid fa-calendar-check mr-1"></i> Kuota Cuti Awal & Tanda Tangan
+                    {{-- Seksi 3: Jadwal Kerja Kedinasan --}}
+                    <div class="border-b border-slate-100 pb-4 space-y-3">
+                        <span class="text-xs font-bold text-sky-600 uppercase tracking-wider block">
+                            <i class="fa-solid fa-clock-rotate-left mr-1"></i> Pengaturan Jadwal Kerja Kedinasan <span class="text-rose-500">*</span>
                         </span>
-                        <div class="grid grid-cols-1 md:grid-cols-3 gap-4">
-                            <div>
-                                <label for="sisa_cuti_tahun_lalu" class="block text-xs font-semibold text-slate-700 uppercase tracking-wider mb-1.5">Sisa Cuti Thn Lalu</label>
-                                <input type="number" min="0" max="30" id="sisa_cuti_tahun_lalu" name="sisa_cuti_tahun_lalu" value="{{ old('sisa_cuti_tahun_lalu', 0) }}"
-                                    class="block w-full px-3.5 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-slate-800 text-xs sm:text-sm focus:ring-2 focus:ring-sky-500 focus:border-sky-500 focus:bg-white focus:outline-none">
-                            </div>
+                        <p class="text-[11px] text-slate-500">
+                            Pilih jadwal kerja Anda agar sistem otomatis mengetahui status bekerja (<strong>ON / OFF</strong>) serta hari kerja efektif saat mengajukan cuti.
+                        </p>
 
-                            <div>
-                                <label for="kuota_cuti_tahun_berjalan" class="block text-xs font-semibold text-slate-700 uppercase tracking-wider mb-1.5">Kuota Thn Berjalan</label>
-                                <input type="number" min="0" max="30" id="kuota_cuti_tahun_berjalan" name="kuota_cuti_tahun_berjalan" value="{{ old('kuota_cuti_tahun_berjalan', 12) }}"
-                                    class="block w-full px-3.5 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-slate-800 text-xs sm:text-sm focus:ring-2 focus:ring-sky-500 focus:border-sky-500 focus:bg-white focus:outline-none">
-                            </div>
+                        <div class="grid grid-cols-1 md:grid-cols-2 gap-3">
+                            <label class="cursor-pointer block">
+                                <input type="radio" name="schedule_type" value="normal" class="peer sr-only"
+                                    {{ old('schedule_type', 'normal') === 'normal' ? 'checked' : '' }} onchange="toggleScheduleMode()">
+                                <div class="p-3.5 rounded-2xl border-2 border-slate-200 peer-checked:border-sky-500 peer-checked:bg-sky-50/70 transition-all h-full">
+                                    <div class="flex items-center justify-between mb-1">
+                                        <span class="text-xs font-extrabold text-slate-800 flex items-center gap-1.5">
+                                            <i class="fa-solid fa-business-time text-sky-600"></i> Jadwal Reguler
+                                        </span>
+                                        <span class="text-[10px] font-bold px-2 py-0.5 rounded-full bg-sky-100 text-sky-700">Senin – Jumat</span>
+                                    </div>
+                                    <p class="text-[11px] text-slate-500 leading-relaxed">
+                                        Jam kerja <strong>07:00 – 16:00 WIB</strong>. Sabtu, Minggu, dan Hari Libur Nasional otomatis <strong>OFF</strong>.
+                                    </p>
+                                </div>
+                            </label>
 
-                            <div>
-                                <label for="tmt_bekerja" class="block text-xs font-semibold text-slate-700 uppercase tracking-wider mb-1.5">TMT Bekerja</label>
-                                <input type="date" id="tmt_bekerja" name="tmt_bekerja" value="{{ old('tmt_bekerja') }}"
-                                    class="block w-full px-3.5 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-slate-800 text-xs sm:text-sm focus:ring-2 focus:ring-sky-500 focus:border-sky-500 focus:bg-white focus:outline-none">
-                            </div>
+                            <label class="cursor-pointer block">
+                                <input type="radio" name="schedule_type" value="roster" class="peer sr-only"
+                                    {{ old('schedule_type') === 'roster' ? 'checked' : '' }} onchange="toggleScheduleMode()">
+                                <div class="p-3.5 rounded-2xl border-2 border-slate-200 peer-checked:border-cyan-500 peer-checked:bg-cyan-50/70 transition-all h-full">
+                                    <div class="flex items-center justify-between mb-1">
+                                        <span class="text-xs font-extrabold text-slate-800 flex items-center gap-1.5">
+                                            <i class="fa-solid fa-arrows-spin text-cyan-600"></i> Jadwal Roster (Shift)
+                                        </span>
+                                        <span class="text-[10px] font-bold px-2 py-0.5 rounded-full bg-cyan-100 text-cyan-700">Rotasi Selasa</span>
+                                    </div>
+                                    <p class="text-[11px] text-slate-500 leading-relaxed">
+                                        Siklus 3 mingguan berganti tiap <strong>Selasa 07:00 WIB</strong>: 1 minggu Pagi, 1 minggu Malam, 1 minggu Libur.
+                                    </p>
+                                </div>
+                            </label>
+                        </div>
 
-                            <div class="md:col-span-3">
-                                <label for="signature" class="block text-xs font-semibold text-slate-700 uppercase tracking-wider mb-1.5">
-                                    Upload Gambar Tanda Tangan (Opsional)
+                        {{-- Opsi Shift Roster --}}
+                        <div id="roster_shift_container" class="hidden p-4 rounded-2xl bg-slate-50 border border-slate-200 space-y-3">
+                            <div>
+                                <label class="block text-xs font-bold text-slate-700 uppercase tracking-wider mb-1">
+                                    Shift Anda pada Hari Ini <span class="text-rose-500">*</span>
                                 </label>
-                                <input type="file" id="signature" name="signature" accept=".png,.jpg,.jpeg"
-                                    class="block w-full text-xs text-slate-600 file:mr-4 file:py-2 file:px-4 file:rounded-xl file:border-0 file:text-xs file:font-bold file:bg-sky-50 file:text-sky-700 hover:file:bg-sky-100 bg-slate-50 border border-slate-200 rounded-xl p-1.5 cursor-pointer">
-                                <p class="text-[11px] text-slate-400 mt-1">Format: PNG/JPG/JPEG maks 2MB. Jika tersedia, akan otomatis tampil di formulir cetak cuti.</p>
+                                <p class="text-[11px] text-slate-500 mb-2.5">
+                                    Pilih posisi shift Anda untuk periode Selasa–Selasa minggu berjalan ini:
+                                </p>
+                                <div class="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
+                                    <label class="cursor-pointer">
+                                        <input type="radio" name="current_shift_choice" value="pagi" class="peer sr-only"
+                                            {{ old('current_shift_choice', 'pagi') === 'pagi' ? 'checked' : '' }} onchange="updateRosterPreviewUI()">
+                                        <div class="p-3 rounded-xl border border-slate-200 bg-white peer-checked:border-amber-500 peer-checked:bg-amber-50/60 peer-checked:ring-1 peer-checked:ring-amber-500 transition-all text-center">
+                                            <i class="fa-solid fa-sun text-amber-500 text-base mb-1"></i>
+                                            <span class="block text-xs font-bold text-slate-800">Shift Pagi</span>
+                                            <span class="block text-[10px] text-slate-500">07:00 – 19:00 WIB</span>
+                                        </div>
+                                    </label>
+                                    <label class="cursor-pointer">
+                                        <input type="radio" name="current_shift_choice" value="malam" class="peer sr-only"
+                                            {{ old('current_shift_choice') === 'malam' ? 'checked' : '' }} onchange="updateRosterPreviewUI()">
+                                        <div class="p-3 rounded-xl border border-slate-200 bg-white peer-checked:border-indigo-500 peer-checked:bg-indigo-50/60 peer-checked:ring-1 peer-checked:ring-indigo-500 transition-all text-center">
+                                            <i class="fa-solid fa-moon text-indigo-500 text-base mb-1"></i>
+                                            <span class="block text-xs font-bold text-slate-800">Shift Malam</span>
+                                            <span class="block text-[10px] text-slate-500">19:00 – 07:00 WIB</span>
+                                        </div>
+                                    </label>
+                                    <label class="cursor-pointer">
+                                        <input type="radio" name="current_shift_choice" value="libur" class="peer sr-only"
+                                            {{ old('current_shift_choice') === 'libur' ? 'checked' : '' }} onchange="updateRosterPreviewUI()">
+                                        <div class="p-3 rounded-xl border border-slate-200 bg-white peer-checked:border-slate-500 peer-checked:bg-slate-100 peer-checked:ring-1 peer-checked:ring-slate-500 transition-all text-center">
+                                            <i class="fa-solid fa-couch text-slate-500 text-base mb-1"></i>
+                                            <span class="block text-xs font-bold text-slate-800">Sedang Libur</span>
+                                            <span class="block text-[10px] text-slate-500">Off 1 Minggu</span>
+                                        </div>
+                                    </label>
+                                </div>
+                            </div>
+
+                            <div class="p-3 rounded-xl bg-white border border-slate-200">
+                                <div class="text-[11px] font-bold text-slate-700 mb-2 flex items-center gap-1.5">
+                                    <i class="fa-solid fa-calendar-week text-cyan-600"></i>
+                                    <span>Simulasi Rotasi 3 Minggu ke Depan:</span>
+                                </div>
+                                <div id="roster_schedule_preview" class="grid grid-cols-1 sm:grid-cols-3 gap-2 text-[11px]"></div>
                             </div>
                         </div>
                     </div>
@@ -429,6 +514,204 @@
             statusText.textContent = val.length === 0 ? labels[0] : labels[score];
         }
 
+        function getCurrentRosterTuesday() {
+            const now = new Date();
+            const day = now.getDay(); // 0=Min, 1=Sen, 2=Sel
+            const daysSinceTuesday = (day - 2 + 7) % 7;
+            const currentTuesday = new Date(now);
+            currentTuesday.setDate(now.getDate() - daysSinceTuesday);
+            currentTuesday.setHours(7, 0, 0, 0);
+            if (day === 2 && now.getHours() < 7) {
+                currentTuesday.setDate(currentTuesday.getDate() - 7);
+            }
+            return currentTuesday;
+        }
+
+        function updateRosterPreviewUI() {
+            const previewEl = document.getElementById('roster_schedule_preview');
+            if (!previewEl) return;
+
+            const choice = document.querySelector('input[name="current_shift_choice"]:checked')?.value || 'pagi';
+            const cycle = ['pagi', 'malam', 'libur'];
+            const startIndex = cycle.indexOf(choice);
+            const currentTuesday = getCurrentRosterTuesday();
+
+            const meta = {
+                pagi: { label: 'Pagi (07-19)', badge: 'bg-amber-100 text-amber-800 border-amber-200' },
+                malam: { label: 'Malam (19-07)', badge: 'bg-indigo-100 text-indigo-800 border-indigo-200' },
+                libur: { label: 'Libur / Off', badge: 'bg-slate-200 text-slate-700 border-slate-300' },
+            };
+
+            const titles = ['Minggu Ini', 'Minggu Depan', '2 Minggu Lagi'];
+            const months = ['Jan', 'Feb', 'Mar', 'Apr', 'Mei', 'Jun', 'Jul', 'Agt', 'Sep', 'Okt', 'Nov', 'Des'];
+            let html = '';
+
+            for (let i = 0; i < 3; i++) {
+                const start = new Date(currentTuesday);
+                start.setDate(start.getDate() + i * 7);
+                const end = new Date(start);
+                end.setDate(end.getDate() + 7);
+                const shiftKey = cycle[(startIndex + i) % 3];
+                const m = meta[shiftKey];
+                const rangeText = `${start.getDate()} ${months[start.getMonth()]} – ${end.getDate()} ${months[end.getMonth()]}`;
+
+                html += `
+                    <div class="p-2 rounded-lg border ${m.badge}">
+                        <span class="block font-bold">${titles[i]}</span>
+                        <span class="block text-[10px] opacity-80 mb-1">${rangeText}</span>
+                        <span class="font-extrabold">${m.label}</span>
+                    </div>
+                `;
+            }
+
+            previewEl.innerHTML = html;
+        }
+
+        function toggleScheduleMode() {
+            const type = document.querySelector('input[name="schedule_type"]:checked')?.value || 'normal';
+            const rosterBox = document.getElementById('roster_shift_container');
+            if (rosterBox) {
+                rosterBox.classList.toggle('hidden', type !== 'roster');
+                if (type === 'roster') {
+                    updateRosterPreviewUI();
+                }
+            }
+        }
+
+        function escapeHtml(str) {
+            return String(str)
+                .replace(/&/g, '&amp;')
+                .replace(/</g, '&lt;')
+                .replace(/>/g, '&gt;')
+                .replace(/"/g, '&quot;')
+                .replace(/'/g, '&#039;');
+        }
+
+        function toggleJobDropdown(forceOpen = null, returnFocus = false) {
+            const panel = document.getElementById('jobDropdownPanel');
+            const trigger = document.getElementById('jobDropdownTrigger');
+            const icon = document.getElementById('jobChevronIcon');
+            if (!panel || !trigger) return;
+
+            const isOpen = !panel.classList.contains('hidden');
+            const shouldOpen = forceOpen !== null ? forceOpen : !isOpen;
+
+            if (shouldOpen) {
+                panel.classList.remove('hidden');
+                trigger.setAttribute('aria-expanded', 'true');
+                if (icon) icon.classList.add('rotate-180');
+                setTimeout(() => document.getElementById('jobSearchInput')?.focus(), 40);
+            } else {
+                panel.classList.add('hidden');
+                trigger.setAttribute('aria-expanded', 'false');
+                if (icon) icon.classList.remove('rotate-180');
+                if (returnFocus) trigger.focus();
+            }
+        }
+
+        function handleJobTriggerKeydown(event) {
+            if (['Enter', ' ', 'ArrowDown'].includes(event.key)) {
+                event.preventDefault();
+                toggleJobDropdown(true);
+            } else if (event.key === 'Escape') {
+                event.preventDefault();
+                toggleJobDropdown(false, true);
+            }
+        }
+
+        function handleJobSearchKeydown(event) {
+            if (event.key === 'Enter') {
+                event.preventDefault();
+                const firstVisibleRadio = document.querySelector('.job-item:not(.hidden) .job-radio');
+                if (firstVisibleRadio) firstVisibleRadio.focus();
+            } else if (event.key === 'ArrowDown') {
+                event.preventDefault();
+                const firstVisibleRadio = document.querySelector('.job-item:not(.hidden) .job-radio');
+                if (firstVisibleRadio) firstVisibleRadio.focus();
+            } else if (event.key === 'Escape') {
+                event.preventDefault();
+                toggleJobDropdown(false, true);
+            }
+        }
+
+        function filterJobList(query) {
+            const cleanQuery = (query || '').toLowerCase().trim();
+            const items = document.querySelectorAll('.job-item');
+            const noFound = document.getElementById('noJobFound');
+            const clearBtn = document.getElementById('clearJobSearchBtn');
+            const summary = document.getElementById('jobFilterSummary');
+
+            if (clearBtn) clearBtn.classList.toggle('hidden', cleanQuery.length === 0);
+
+            let visibleCount = 0;
+            items.forEach(item => {
+                const name = item.getAttribute('data-name') || '';
+                const matched = name.includes(cleanQuery);
+                item.classList.toggle('hidden', !matched);
+                if (matched) visibleCount++;
+            });
+
+            if (noFound) noFound.classList.toggle('hidden', visibleCount > 0);
+            if (summary) {
+                summary.innerText = cleanQuery.length > 0 ? `Ditemukan: ${visibleCount} jabatan` : 'Daftar Jabatan (Pilih 1):';
+            }
+        }
+
+        function clearJobSearch() {
+            const input = document.getElementById('jobSearchInput');
+            if (input) {
+                input.value = '';
+                filterJobList('');
+                input.focus();
+            }
+        }
+
+        function onJobSelectionChange(shouldClose = false) {
+            const checkedRadio = document.querySelector('.job-radio:checked');
+            const pillContainer = document.getElementById('selectedJobPill');
+            const errorMsg = document.getElementById('job-selection-error');
+
+            if (checkedRadio) {
+                if (errorMsg) errorMsg.classList.add('hidden');
+                const label = checkedRadio.getAttribute('data-label') || '';
+                pillContainer.innerHTML = `
+                    <span class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg text-xs font-semibold bg-sky-50 text-sky-800 border border-sky-200 shadow-2xs">
+                        <span class="truncate max-w-[200px] sm:max-w-[280px]">${escapeHtml(label)}</span>
+                        <button type="button" onclick="resetSelectedJob(event)" class="text-sky-500 hover:text-rose-600 p-0.5 rounded cursor-pointer" title="Hapus ${escapeHtml(label)}">
+                            <i class="fa-solid fa-xmark text-[10px]"></i>
+                        </button>
+                    </span>
+                `;
+                if (shouldClose) toggleJobDropdown(false, true);
+            } else {
+                pillContainer.innerHTML = `<span id="jobPlaceholder" class="text-slate-400 text-xs sm:text-sm py-1">Pilih 1 bagian / jabatan kerja...</span>`;
+            }
+        }
+
+        function resetSelectedJob(event) {
+            if (event) event.stopPropagation();
+            const checkedRadio = document.querySelector('.job-radio:checked');
+            if (checkedRadio) checkedRadio.checked = false;
+            onJobSelectionChange(false);
+        }
+
+        document.addEventListener('click', function (e) {
+            const wrapper = document.getElementById('jobDropdownWrapper');
+            if (wrapper && !wrapper.contains(e.target)) {
+                toggleJobDropdown(false);
+            }
+        });
+
+        document.getElementById('registerForm')?.addEventListener('submit', function (e) {
+            const checkedRadio = document.querySelector('.job-radio:checked');
+            const errorMsg = document.getElementById('job-selection-error');
+            if (!checkedRadio) {
+                e.preventDefault();
+                if (errorMsg) errorMsg.classList.remove('hidden');
+                toggleJobDropdown(true);
+            }
+        });
+
         function updateLiveClock() {
             const clockEl = document.getElementById('liveClock');
             if (!clockEl) return;
@@ -437,6 +720,8 @@
             clockEl.textContent = `${pad(now.getHours())}:${pad(now.getMinutes())}:${pad(now.getSeconds())} WIB`;
         }
         setInterval(updateLiveClock, 1000);
+        onJobSelectionChange(false);
+        toggleScheduleMode();
     </script>
 </body>
 </html>

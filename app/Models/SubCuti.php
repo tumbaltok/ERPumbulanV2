@@ -52,4 +52,9 @@ class SubCuti extends Model
 
         return strtolower($this->khusus_gender) === strtolower((string) $user->gender);
     }
+
+    public function isHaid(): bool
+    {
+        return str_contains(strtolower((string) $this->nama_sub_cuti), 'haid');
+    }
 }

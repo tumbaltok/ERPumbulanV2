@@ -8,8 +8,6 @@ use App\Models\Station;
 use App\Models\User;
 use Database\Seeders\MasterDataSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
-use Illuminate\Http\UploadedFile;
-use Illuminate\Support\Facades\Storage;
 use Tests\TestCase;
 
 class AuthTest extends TestCase
@@ -33,28 +31,44 @@ class AuthTest extends TestCase
             ->assertOk()
             ->assertSee('Registrasi Karyawan')
             ->assertSee('/images/iconfav.png')
-            ->assertSee('Stasiun Umbulan');
+            ->assertSee('Stasiun Umbulan')
+            ->assertSee('OPERATOR (Umbulan)')
+            ->assertDontSee('Atasan Langsung')
+            ->assertDontSee('TMT Bekerja')
+            ->assertDontSee('Gambar Tanda Tangan');
     }
 
-    public function test_user_can_register_with_leave_profile_and_signature_and_login(): void
+    public function test_user_can_register_with_leave_profile_schedule_and_login(): void
     {
-        Storage::fake('public');
-
         $station = Station::where('kode_stasiun', 'UMBULAN')->firstOrFail();
-        $role = Role::where('slug', Role::SLUG_KARYAWAN)->firstOrFail();
-        $signatureFile = UploadedFile::fake()->image('ttd_baru.png', 200, 100);
+        $karyawanRole = Role::where('slug', Role::SLUG_KARYAWAN)->firstOrFail();
+        $hrdRole = Role::where('slug', Role::SLUG_HRD)->firstOrFail();
+
+        // Role, kuota cuti & jabatan eksekutif tidak dapat dimanipulasi dari form registrasi publik
+        $this->post(route('register.post'), [
+            'nip' => 'EMP-999002',
+            'name' => 'TestBlocked',
+            'email' => 'blocked@umbulan.local',
+            'job_title' => 'GENERAL MANAGER',
+            'gender' => 'Laki-laki',
+            'station_id' => $station->id,
+            'schedule_type' => 'normal',
+            'password' => 'Password123',
+            'password_confirmation' => 'Password123',
+        ])->assertSessionHasErrors('job_title');
 
         $response = $this->post(route('register.post'), [
             'nip' => 'EMP-999001',
             'name' => 'Andi Kurniawan',
             'email' => 'andi@umbulan.local',
-            'job_title' => 'Teknisi Lapangan',
+            'job_title' => 'OPERATOR (Umbulan)',
             'gender' => 'Laki-laki',
             'station_id' => $station->id,
-            'role_id' => $role->id,
-            'sisa_cuti_tahun_lalu' => 3,
-            'kuota_cuti_tahun_berjalan' => 12,
-            'signature' => $signatureFile,
+            'role_id' => $hrdRole->id,
+            'sisa_cuti_tahun_lalu' => 99,
+            'kuota_cuti_tahun_berjalan' => 99,
+            'schedule_type' => 'roster',
+            'current_shift_choice' => 'pagi',
             'password' => 'Password123',
             'password_confirmation' => 'Password123',
         ]);
@@ -62,11 +76,13 @@ class AuthTest extends TestCase
         $response->assertRedirect(route('login'));
 
         $user = User::where('email', 'andi@umbulan.local')->firstOrFail();
-        $this->assertSame('Teknisi Lapangan', $user->job_title);
-        $this->assertSame(3, $user->sisa_cuti_tahun_lalu);
+        $this->assertSame('OPERATOR (Umbulan)', $user->job_title);
+        $this->assertSame($karyawanRole->id, $user->role_id);
+        $this->assertSame(0, $user->sisa_cuti_tahun_lalu);
+        $this->assertSame(12, $user->kuota_cuti_tahun_berjalan);
         $this->assertSame(12, $user->sisa_cuti_tahun_berjalan);
-        $this->assertNotNull($user->signature);
-        Storage::disk('public')->assertExists($user->signature);
+        $this->assertSame(User::SCHEDULE_ROSTER, $user->schedule_type);
+        $this->assertNotNull($user->roster_start_date);
 
         $this->post(route('login.post'), [
             'email' => 'andi@umbulan.local',
@@ -78,8 +94,10 @@ class AuthTest extends TestCase
 
     public function test_role_middleware_blocks_non_hrd_users_from_hrd_routes(): void
     {
+        $this->assertSame(2, Role::count());
+
         $yoga = User::where('email', 'yoga@umbulan.local')->firstOrFail();
-        $atasan = User::where('email', 'atasan@umbulan.local')->firstOrFail();
+        $budi = User::where('email', 'budi@umbulan.local')->firstOrFail();
         $hrd = User::where('email', 'hrd@umbulan.local')->firstOrFail();
 
         $this->get(route('hrd.cuti.index'))->assertRedirect(route('login'));
@@ -88,7 +106,7 @@ class AuthTest extends TestCase
             ->get(route('hrd.cuti.index'))
             ->assertForbidden();
 
-        $this->actingAs($atasan)
+        $this->actingAs($budi)
             ->get(route('hrd.cuti.index'))
             ->assertForbidden();
 

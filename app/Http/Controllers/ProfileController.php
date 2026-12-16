@@ -5,25 +5,47 @@ namespace App\Http\Controllers;
 use App\Http\Requests\Profile\UpdateProfileRequest;
 use App\Models\Station;
 use App\Models\User;
+use App\Services\CutiService;
+use App\Services\ScheduleService;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Hash;
-use Illuminate\Support\Facades\Storage;
 use Illuminate\View\View;
 
 class ProfileController extends Controller
 {
+    public function __construct(
+        protected ScheduleService $scheduleService,
+        protected CutiService $cutiService
+    ) {
+    }
+
     public function edit(): View
     {
-        $user = Auth::user()->load(['role', 'station', 'atasanLangsung', 'atasanDua']);
+        /** @var User $user */
+        $user = Auth::user()->load(['role', 'station']);
+        $this->cutiService->ensureCurrentYearQuota($user);
         $daftarStasiun = Station::orderBy('type')->orderBy('name')->get();
-        $daftarAtasan = User::with('role')
-            ->where('id', '!=', $user->id)
-            ->whereHas('role', fn ($q) => $q->where('is_supervisor', true))
-            ->orderBy('name')
-            ->get();
 
-        return view('profile.edit', compact('user', 'daftarStasiun', 'daftarAtasan'));
+        $todaySchedule = $this->scheduleService->getTodaySchedule($user);
+        $workingStatus = $this->scheduleService->getWorkingStatusText($user);
+        $rosterPreview = $user->isRoster() ? $this->scheduleService->getRosterUpcomingPreview($user) : [];
+        $daftarJobTitle = User::allJobTitles();
+        $carryOverMaxMonth = $this->cutiService->getCarryOverMaxMonth();
+        $carryOverMaxMonthName = $this->cutiService->getMonthNameIndonesian($carryOverMaxMonth);
+        $carryOverActive = $this->cutiService->isCarryOverPeriodActive();
+
+        return view('profile.edit', compact(
+            'user',
+            'daftarStasiun',
+            'daftarJobTitle',
+            'todaySchedule',
+            'workingStatus',
+            'rosterPreview',
+            'carryOverMaxMonth',
+            'carryOverMaxMonthName',
+            'carryOverActive'
+        ));
     }
 
     public function update(UpdateProfileRequest $request): RedirectResponse
@@ -32,22 +54,30 @@ class ProfileController extends Controller
         $user = Auth::user();
         $data = $request->validated();
 
+        $scheduleType = $data['schedule_type'];
+
         $updatePayload = [
-            'nip' => $data['nip'] ?: null,
+            'nip' => ! empty($data['nip']) ? $data['nip'] : null,
             'name' => $data['name'],
             'job_title' => $data['job_title'],
             'gender' => $data['gender'],
             'station_id' => $data['station_id'],
-            'atasan_langsung_id' => $data['atasan_langsung_id'] ?? null,
-            'atasan_dua_id' => $data['atasan_dua_id'] ?? null,
             'tmt_bekerja' => $data['tmt_bekerja'] ?? null,
+            'schedule_type' => $scheduleType,
         ];
 
-        if ($request->hasFile('signature')) {
-            if ($user->signature && Storage::disk('public')->exists($user->signature)) {
-                Storage::disk('public')->delete($user->signature);
-            }
-            $updatePayload['signature'] = $request->file('signature')->store('signatures', 'public');
+        if ($scheduleType === User::SCHEDULE_NORMAL) {
+            $updatePayload['normal_work_days'] = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri'];
+            $updatePayload['normal_check_in'] = '07:00:00';
+            $updatePayload['normal_check_out'] = '16:00:00';
+            $updatePayload['roster_start_date'] = null;
+        } else {
+            $updatePayload['normal_work_days'] = null;
+            $updatePayload['normal_check_in'] = null;
+            $updatePayload['normal_check_out'] = null;
+            $updatePayload['roster_start_date'] = $this->scheduleService->resolveRosterAnchorDate(
+                (string) $data['current_shift_choice']
+            );
         }
 
         if (! empty($data['password'])) {
@@ -56,6 +86,6 @@ class ProfileController extends Controller
 
         $user->update($updatePayload);
 
-        return redirect()->route('profile.edit')->with('success', 'Profil & kelengkapan data kepegawaian berhasil diperbarui.');
+        return redirect()->route('profile.edit')->with('success', 'Profil, jadwal kerja & kelengkapan data kepegawaian berhasil diperbarui.');
     }
 }

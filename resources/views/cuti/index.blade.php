@@ -91,7 +91,7 @@
                     @forelse($pengajuanList as $cuti)
                         <tr class="hover:bg-sky-50/40 dark:hover:bg-slate-700/40 transition-colors">
                             <td class="px-6 py-4 align-middle whitespace-nowrap">
-                                <span class="font-mono font-bold text-slate-800 dark:text-slate-100 block">{{ $cuti->nomor_pengajuan }}</span>
+                                <a href="{{ route('cuti.show', $cuti) }}" class="font-mono font-bold text-slate-800 dark:text-slate-100 hover:text-sky-600 hover:underline block">{{ $cuti->nomor_pengajuan }}</a>
                                 <span class="text-[11px] text-slate-500">
                                     {{ $cuti->tanggal_mulai->format('d M Y') }} – {{ $cuti->tanggal_selesai->format('d M Y') }}
                                 </span>
@@ -114,20 +114,12 @@
                                 @include('cuti.partials.status-badge', ['status' => $cuti->status])
                             </td>
                             <td class="px-6 py-4 align-middle text-center whitespace-nowrap">
-                                <div class="inline-flex items-center gap-1.5">
-                                    <a href="{{ route('cuti.cetak', $cuti) }}" target="_blank"
-                                       class="px-3 py-1.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 font-bold border border-slate-200 transition-all inline-flex items-center gap-1">
-                                        <i class="fa-solid fa-print"></i> Cetak Form
-                                    </a>
-                                    <a href="{{ route('cuti.show', $cuti) }}"
-                                       class="px-3 py-1.5 rounded-xl {{ $cuti->canUploadScan() ? 'bg-gradient-to-r from-sky-600 to-cyan-600 text-white shadow-xs' : 'bg-sky-50 text-sky-700 border border-sky-200' }} font-bold transition-all inline-flex items-center gap-1">
-                                        @if($cuti->canUploadScan())
-                                            <i class="fa-solid fa-upload"></i> Upload Scan & Ajukan
-                                        @else
-                                            <i class="fa-solid fa-eye"></i> Detail
-                                        @endif
-                                    </a>
-                                </div>
+                                @include('partials.pengajuan-actions', [
+                                    'item' => $cuti,
+                                    'showRoute' => route('cuti.show', $cuti),
+                                    'cetakRoute' => route('cuti.cetak', $cuti),
+                                    'uploadButtonGradient' => 'from-sky-600 to-cyan-600',
+                                ])
                             </td>
                         </tr>
                     @empty

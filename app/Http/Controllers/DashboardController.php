@@ -2,17 +2,29 @@
 
 namespace App\Http\Controllers;
 
+use App\Models\PengajuanCar;
 use App\Models\PengajuanCuti;
+use App\Models\PengajuanMpr;
+use App\Models\Procurement;
 use App\Models\User;
+use App\Services\CutiService;
+use App\Services\ScheduleService;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\View\View;
 
 class DashboardController extends Controller
 {
+    public function __construct(
+        protected ScheduleService $scheduleService,
+        protected CutiService $cutiService
+    ) {
+    }
+
     public function index(): View
     {
         /** @var User $user */
-        $user = Auth::user()->load(['role', 'station', 'atasanLangsung', 'atasanDua']);
+        $user = Auth::user()->load(['role', 'station']);
+        $this->cutiService->ensureCurrentYearQuota($user);
 
         $myLeaveQuery = PengajuanCuti::with(['jenisCuti', 'subCuti'])
             ->where('user_id', $user->id);
@@ -22,11 +34,17 @@ class DashboardController extends Controller
             ->take(5)
             ->get();
 
+        $carryOverMaxMonth = $this->cutiService->getCarryOverMaxMonth();
+
         $stats = [
             'sisa_tahun_lalu' => (int) $user->sisa_cuti_tahun_lalu,
-            'kuota_tahun_berjalan' => (int) $user->kuota_cuti_tahun_berjalan,
+            'kuota_tahunan' => (int) $user->kuota_cuti_tahun_berjalan,
             'sisa_tahun_berjalan' => (int) $user->sisa_cuti_tahun_berjalan,
             'total_sisa_cuti' => $user->total_sisa_cuti,
+            'tahun_kuota' => (int) ($user->cuti_quota_year ?? now()->year),
+            'carry_over_max_month' => $carryOverMaxMonth,
+            'carry_over_max_month_name' => $this->cutiService->getMonthNameIndonesian($carryOverMaxMonth),
+            'carry_over_active' => $this->cutiService->isCarryOverPeriodActive(),
             'menunggu_upload_ttd' => (clone $myLeaveQuery)
                 ->whereIn('status', [PengajuanCuti::STATUS_DRAFT, PengajuanCuti::STATUS_MENUNGGU_UPLOAD_TTD])
                 ->count(),
@@ -41,25 +59,37 @@ class DashboardController extends Controller
                 ->count(),
         ];
 
+        $todaySchedule = $this->scheduleService->getTodaySchedule($user);
+        $workingStatus = $this->scheduleService->getWorkingStatusText($user);
+        $rosterPreview = $user->isRoster() ? $this->scheduleService->getRosterUpcomingPreview($user) : [];
+
         $hrdPendingCount = 0;
+        $hrdCarPendingCount = 0;
+        $hrdMprPendingCount = 0;
         if ($user->isHrd()) {
             $hrdPendingCount = PengajuanCuti::where('status', PengajuanCuti::STATUS_MENUNGGU_APPROVAL_HRD)->count();
+            $hrdCarPendingCount = PengajuanCar::where('status', Procurement::STATUS_MENUNGGU_APPROVAL_HRD)->count();
+            $hrdMprPendingCount = PengajuanMpr::where('status', Procurement::STATUS_MENUNGGU_APPROVAL_HRD)->count();
         }
 
-        $atasanSubordinatePendingCount = 0;
-        if ($user->isAtasan()) {
-            $atasanSubordinatePendingCount = PengajuanCuti::where(function ($q) use ($user): void {
-                $q->where('approver_level_1_id', $user->id)
-                    ->orWhere('approver_level_2_id', $user->id);
-            })->where('status', PengajuanCuti::STATUS_MENUNGGU_UPLOAD_TTD)->count();
-        }
+        $recentProcurements = Procurement::withoutGlobalScopes()
+            ->with('details')
+            ->where('user_id', $user->id)
+            ->latest()
+            ->take(5)
+            ->get();
 
         return view('dashboard.index', compact(
             'user',
             'stats',
             'recentPengajuan',
+            'recentProcurements',
             'hrdPendingCount',
-            'atasanSubordinatePendingCount'
+            'hrdCarPendingCount',
+            'hrdMprPendingCount',
+            'todaySchedule',
+            'workingStatus',
+            'rosterPreview'
         ));
     }
 }

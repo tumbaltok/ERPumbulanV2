@@ -35,4 +35,10 @@ return [
         ],
     ],
 
+    'holidays' => [
+        'api_url' => env('HOLIDAY_API_URL', 'https://raw.githubusercontent.com/guangrei/APIHariLibur_V2/master/calendar.min.json'),
+        'auto_sync' => filter_var(env('HOLIDAY_AUTO_SYNC', true), FILTER_VALIDATE_BOOLEAN),
+        'timeout' => (int) env('HOLIDAY_API_TIMEOUT', 3),
+    ],
+
 ];

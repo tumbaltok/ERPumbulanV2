@@ -21,6 +21,8 @@ class HrdApprovalCutiController extends Controller
 
     public function index(Request $request): View
     {
+        $this->cutiService->resetAnnualQuotaAllUsers();
+
         $statusFilter = $request->query('status', PengajuanCuti::STATUS_MENUNGGU_APPROVAL_HRD);
         $search = trim((string) $request->query('q', ''));
 
@@ -75,8 +77,6 @@ class HrdApprovalCutiController extends Controller
             'user.station',
             'jenisCuti',
             'subCuti',
-            'approverLevel1.role',
-            'approverLevel2.role',
             'hrdValidator.role',
         ]);
 

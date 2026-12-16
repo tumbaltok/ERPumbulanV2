@@ -119,7 +119,7 @@
                                 @if($item->scan_dokumen_path)
                                     <a href="{{ route('cuti.download-scan', $item) }}" target="_blank"
                                        class="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-sky-50 text-sky-700 border border-sky-200 font-bold hover:bg-sky-100">
-                                        <i class="fa-solid fa-file-circle-check"></i> Lihat Scan
+                                        <i class="fa-solid fa-file-circle-check"></i> Lihat Form
                                     </a>
                                 @else
                                     <span class="text-rose-500 font-bold">Belum Ada</span>

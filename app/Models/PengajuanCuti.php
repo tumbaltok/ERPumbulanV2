@@ -28,8 +28,6 @@ class PengajuanCuti extends Model
         'total_hari',
         'tunjangan_cuti',
         'alasan_cuti',
-        'approver_level_1_id',
-        'approver_level_2_id',
         'status',
         'scan_dokumen_path',
         'scan_dokumen_original_name',
@@ -81,16 +79,6 @@ class PengajuanCuti extends Model
         return $this->belongsTo(SubCuti::class, 'sub_cuti_id');
     }
 
-    public function approverLevel1(): BelongsTo
-    {
-        return $this->belongsTo(User::class, 'approver_level_1_id');
-    }
-
-    public function approverLevel2(): BelongsTo
-    {
-        return $this->belongsTo(User::class, 'approver_level_2_id');
-    }
-
     public function hrdValidator(): BelongsTo
     {
         return $this->belongsTo(User::class, 'hrd_validator_id');
@@ -105,9 +93,36 @@ class PengajuanCuti extends Model
         return (bool) ($this->jenisCuti?->memotong_saldo ?? false);
     }
 
+    public function canEdit(): bool
+    {
+        return in_array($this->status, [
+            self::STATUS_DRAFT,
+            self::STATUS_MENUNGGU_UPLOAD_TTD,
+            self::STATUS_REJECTED,
+        ], true);
+    }
+
+    /**
+     * Atribut berkas scan lama yang dibersihkan saat pengajuan cuti ditolak direvisi ulang.
+     *
+     * @return array<string, mixed>
+     */
+    public function scanResetAttributes(): array
+    {
+        return [
+            'scan_dokumen_path' => null,
+            'scan_dokumen_original_name' => null,
+            'scan_uploaded_at' => null,
+        ];
+    }
+
     public function canUploadScan(): bool
     {
-        return in_array($this->status, [self::STATUS_DRAFT, self::STATUS_MENUNGGU_UPLOAD_TTD], true);
+        return in_array($this->status, [
+            self::STATUS_DRAFT,
+            self::STATUS_MENUNGGU_UPLOAD_TTD,
+            self::STATUS_REJECTED,
+        ], true);
     }
 
     public function canPrint(): bool

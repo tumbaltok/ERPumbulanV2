@@ -8,17 +8,21 @@ use App\Http\Requests\Auth\RegisterRequest;
 use App\Models\Role;
 use App\Models\Station;
 use App\Models\User;
+use App\Services\ScheduleService;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\RateLimiter;
-use Illuminate\Support\Facades\Storage;
 use Illuminate\View\View;
 
 class AuthController extends Controller
 {
+    public function __construct(protected ScheduleService $scheduleService)
+    {
+    }
+
     public function showLoginForm(): View
     {
         return view('auth.login');
@@ -62,60 +66,69 @@ class AuthController extends Controller
     public function showRegisterForm(): View
     {
         $daftarStasiun = Station::orderBy('type')->orderBy('name')->get();
-        $daftarRole = Role::orderBy('id')->get();
-        $daftarAtasan = User::with('role')
-            ->whereHas('role', fn ($q) => $q->where('is_supervisor', true))
-            ->orderBy('name')
-            ->get();
+        $daftarJobTitle = User::registerableJobTitles();
 
-        return view('auth.register', compact('daftarStasiun', 'daftarRole', 'daftarAtasan'));
+        return view('auth.register', compact('daftarStasiun', 'daftarJobTitle'));
     }
 
     public function register(RegisterRequest $request): RedirectResponse
     {
         $validated = $request->validated();
-        $signaturePath = null;
 
-        if ($request->hasFile('signature')) {
-            $signaturePath = $request->file('signature')->store('signatures', 'public');
+        $karyawanRole = Role::where('slug', Role::SLUG_KARYAWAN)->firstOrFail();
+
+        $scheduleType = $validated['schedule_type'];
+        $normalWorkDays = null;
+        $normalCheckIn = null;
+        $normalCheckOut = null;
+        $rosterStartDate = null;
+
+        if ($scheduleType === User::SCHEDULE_NORMAL) {
+            $normalWorkDays = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri'];
+            $normalCheckIn = '07:00:00';
+            $normalCheckOut = '16:00:00';
+        } else {
+            $rosterStartDate = $this->scheduleService->resolveRosterAnchorDate(
+                (string) $validated['current_shift_choice']
+            );
         }
 
-        try {
-            DB::transaction(function () use ($validated, $signaturePath): void {
-                $kuotaBerjalan = (int) ($validated['kuota_cuti_tahun_berjalan'] ?? 12);
-                $sisaTahunLalu = (int) ($validated['sisa_cuti_tahun_lalu'] ?? 0);
-
-                User::create([
-                    'nip' => $validated['nip'] ?: null,
-                    'name' => $validated['name'],
-                    'email' => strtolower(trim((string) $validated['email'])),
-                    'email_verified_at' => now(),
-                    'password' => Hash::make($validated['password']),
-                    'job_title' => $validated['job_title'],
-                    'gender' => $validated['gender'],
-                    'role_id' => $validated['role_id'],
-                    'station_id' => $validated['station_id'],
-                    'atasan_langsung_id' => $validated['atasan_langsung_id'] ?? null,
-                    'atasan_dua_id' => $validated['atasan_dua_id'] ?? null,
-                    'tmt_bekerja' => $validated['tmt_bekerja'] ?? null,
-                    'sisa_cuti_tahun_lalu' => $sisaTahunLalu,
-                    'kuota_cuti_tahun_berjalan' => $kuotaBerjalan,
-                    'sisa_cuti_tahun_berjalan' => $kuotaBerjalan,
-                    'signature' => $signaturePath,
-                    'is_active' => true,
-                ]);
-            });
-        } catch (\Throwable $e) {
-            if ($signaturePath) {
-                Storage::disk('public')->delete($signaturePath);
-            }
-
-            throw $e;
-        }
+        DB::transaction(function () use (
+            $validated,
+            $karyawanRole,
+            $scheduleType,
+            $normalWorkDays,
+            $normalCheckIn,
+            $normalCheckOut,
+            $rosterStartDate
+        ): void {
+            User::create([
+                'nip' => ! empty($validated['nip']) ? $validated['nip'] : null,
+                'name' => $validated['name'],
+                'email' => strtolower(trim((string) $validated['email'])),
+                'email_verified_at' => now(),
+                'password' => Hash::make($validated['password']),
+                'job_title' => $validated['job_title'],
+                'gender' => $validated['gender'],
+                'role_id' => $karyawanRole->id,
+                'station_id' => $validated['station_id'],
+                'tmt_bekerja' => null,
+                'schedule_type' => $scheduleType,
+                'normal_work_days' => $normalWorkDays,
+                'normal_check_in' => $normalCheckIn,
+                'normal_check_out' => $normalCheckOut,
+                'roster_start_date' => $rosterStartDate,
+                'sisa_cuti_tahun_lalu' => 0,
+                'kuota_cuti_tahun_berjalan' => User::DEFAULT_ANNUAL_QUOTA,
+                'sisa_cuti_tahun_berjalan' => User::DEFAULT_ANNUAL_QUOTA,
+                'cuti_quota_year' => (int) now()->year,
+                'is_active' => true,
+            ]);
+        });
 
         return redirect()->route('login')->with(
             'success',
-            'Akun kepegawaian berhasil didaftarkan. Silakan masuk menggunakan email dan kata sandi Anda.'
+            'Akun kepegawaian berhasil didaftarkan sebagai Karyawan dengan kuota cuti tahunan default 12 hari. Silakan masuk.'
         );
     }
 
