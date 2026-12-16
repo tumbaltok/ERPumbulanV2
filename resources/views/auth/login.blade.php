@@ -186,7 +186,7 @@
                             </div>
                             <input type="email" id="email" name="email" required value="{{ old('email') }}"
                                 class="block w-full pl-10 pr-4 py-3 bg-slate-50/90 border border-slate-200/90 rounded-xl text-slate-800 placeholder-slate-400 text-xs sm:text-sm transition-all focus:outline-none focus:ring-4 focus:ring-sky-500/15 focus:border-sky-500 focus:bg-white shadow-2xs"
-                                placeholder="Contoh: yoga@umbulan.local">
+                                placeholder="Contoh: nama@perusahaan.com">
                         </div>
                     </div>
 
@@ -225,22 +225,29 @@
                     <a href="{{ route('register') }}" class="font-bold text-sky-600 hover:text-sky-700 hover:underline">Daftar Akun Baru</a>
                 </div>
 
-                {{-- Panduan Akun Pengujian Cepat --}}
-                <div class="mt-5 p-3.5 rounded-2xl bg-slate-50 border border-slate-200/80 text-[11px] text-slate-600 space-y-1.5">
-                    <div class="font-bold text-slate-700 flex items-center justify-between">
-                        <span><i class="fa-solid fa-key text-sky-600 mr-1"></i> Akun Demo Pengujian (Password: <code class="px-1 py-0.5 bg-white border border-slate-200 rounded">password</code>)</span>
+                @php
+                    $showDemoLogin = ! app()->isProduction()
+                        && \App\Models\User::whereIn('email', ['yoga@umbulan.local', 'hrd@umbulan.local'])->exists();
+                @endphp
+
+                @if($showDemoLogin)
+                    {{-- Panduan Akun Pengujian Cepat (hanya tampil di non-production bila akun demo tersedia) --}}
+                    <div class="mt-5 p-3.5 rounded-2xl bg-slate-50 border border-slate-200/80 text-[11px] text-slate-600 space-y-1.5">
+                        <div class="font-bold text-slate-700 flex items-center justify-between">
+                            <span><i class="fa-solid fa-key text-sky-600 mr-1"></i> Akun Demo Pengujian (Password: <code class="px-1 py-0.5 bg-white border border-slate-200 rounded">password</code>)</span>
+                        </div>
+                        <div class="grid grid-cols-1 sm:grid-cols-2 gap-2 pt-1">
+                            <button type="button" onclick="fillDemoLogin('yoga@umbulan.local')" class="text-left px-3 py-2 rounded-xl bg-white hover:bg-sky-50 border border-slate-200 hover:border-sky-300 transition-all cursor-pointer">
+                                <span class="block font-bold text-slate-800">User / Karyawan (Yoga)</span>
+                                <span class="text-[10px] text-slate-500 truncate block">yoga@umbulan.local</span>
+                            </button>
+                            <button type="button" onclick="fillDemoLogin('hrd@umbulan.local')" class="text-left px-3 py-2 rounded-xl bg-white hover:bg-sky-50 border border-slate-200 hover:border-sky-300 transition-all cursor-pointer">
+                                <span class="block font-bold text-slate-800">Staff HRD (Siti Rahmawati)</span>
+                                <span class="text-[10px] text-slate-500 truncate block">hrd@umbulan.local</span>
+                            </button>
+                        </div>
                     </div>
-                    <div class="grid grid-cols-1 sm:grid-cols-2 gap-2 pt-1">
-                        <button type="button" onclick="fillDemoLogin('yoga@umbulan.local')" class="text-left px-3 py-2 rounded-xl bg-white hover:bg-sky-50 border border-slate-200 hover:border-sky-300 transition-all cursor-pointer">
-                            <span class="block font-bold text-slate-800">User / Karyawan (Yoga)</span>
-                            <span class="text-[10px] text-slate-500 truncate block">yoga@umbulan.local</span>
-                        </button>
-                        <button type="button" onclick="fillDemoLogin('hrd@umbulan.local')" class="text-left px-3 py-2 rounded-xl bg-white hover:bg-sky-50 border border-slate-200 hover:border-sky-300 transition-all cursor-pointer">
-                            <span class="block font-bold text-slate-800">Staff HRD (Siti Rahmawati)</span>
-                            <span class="text-[10px] text-slate-500 truncate block">hrd@umbulan.local</span>
-                        </button>
-                    </div>
-                </div>
+                @endif
             </div>
 
             <div class="text-center text-[10px] text-slate-400 mt-6 md:hidden">
@@ -262,10 +269,12 @@
             }
         }
 
-        function fillDemoLogin(email) {
-            document.getElementById('email').value = email;
-            document.getElementById('password').value = 'password';
-        }
+        @if($showDemoLogin ?? false)
+            function fillDemoLogin(email) {
+                document.getElementById('email').value = email;
+                document.getElementById('password').value = 'password';
+            }
+        @endif
 
         function updateLiveClock() {
             const clockEl = document.getElementById('liveClock');

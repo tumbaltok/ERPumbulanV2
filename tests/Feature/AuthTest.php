@@ -114,4 +114,35 @@ class AuthTest extends TestCase
             ->get(route('hrd.cuti.index'))
             ->assertOk();
     }
+
+    public function test_login_page_hides_demo_accounts_without_demo_users_or_in_production(): void
+    {
+        // Saat akun demo tersedia di environment non-production, panduan tampil
+        $this->get(route('login'))
+            ->assertOk()
+            ->assertSee('Akun Demo Pengujian')
+            ->assertSee('yoga@umbulan.local');
+
+        // Saat di production, panduan akun demo wajib tersembunyi walau user ada
+        $originalEnv = app()->environment();
+        app()->detectEnvironment(fn () => 'production');
+        try {
+            $this->get(route('login'))
+                ->assertOk()
+                ->assertDontSee('Akun Demo Pengujian')
+                ->assertDontSee('yoga@umbulan.local')
+                ->assertDontSee('fillDemoLogin');
+        } finally {
+            app()->detectEnvironment(fn () => $originalEnv);
+        }
+
+        // Di non-production pun, jika akun demo tidak ada di DB (misal deploy baru tanpa seeder), panduan tidak tampil
+        User::whereIn('email', ['yoga@umbulan.local', 'hrd@umbulan.local'])->delete();
+
+        $this->get(route('login'))
+            ->assertOk()
+            ->assertDontSee('Akun Demo Pengujian')
+            ->assertDontSee('yoga@umbulan.local')
+            ->assertDontSee('fillDemoLogin');
+    }
 }
