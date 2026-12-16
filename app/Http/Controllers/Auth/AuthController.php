@@ -124,7 +124,6 @@ class AuthController extends Controller
                 'gender' => $validated['gender'],
                 'role_id' => $karyawanRole->id,
                 'station_id' => $validated['station_id'],
-                'tmt_bekerja' => null,
                 'schedule_type' => $scheduleType,
                 'normal_work_days' => $normalWorkDays,
                 'normal_check_in' => $normalCheckIn,

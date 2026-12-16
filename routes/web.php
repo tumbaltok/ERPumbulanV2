@@ -51,6 +51,7 @@ Route::middleware(['auth', 'verified', 'prevent-back-history'])->group(function 
     Route::get('/dashboard', [DashboardController::class, 'index'])->name('dashboard');
     Route::get('/profile', [ProfileController::class, 'edit'])->name('profile.edit');
     Route::put('/profile', [ProfileController::class, 'update'])->name('profile.update');
+    Route::get('/users/{user}/avatar', [ProfileController::class, 'avatar'])->name('avatar.show');
 
     // Notifikasi In-App
     Route::post('/notifications/read-all', [NotificationController::class, 'markAllRead'])->name('notifications.read_all');

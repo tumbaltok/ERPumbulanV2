@@ -67,6 +67,8 @@ return [
 
     'timezone' => env('APP_TIMEZONE', 'Asia/Jakarta'),
 
+    'admin_whatsapp' => env('ADMIN_WHATSAPP_NUMBER', ''),
+
     /*
     |--------------------------------------------------------------------------
     | Application Locale Configuration

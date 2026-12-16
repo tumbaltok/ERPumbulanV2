@@ -14,7 +14,7 @@ return new class extends Migration
             $table->string('nomor_pengajuan', 100)->unique();
             $table->foreignId('user_id')->constrained('users')->cascadeOnDelete();
             $table->date('tanggal_pengajuan');
-            $table->string('priority', 20)->default('Normal');
+            $table->string('priority', 100)->default('Normal');
 
             // Atribut khusus CAR (Cash Advance Request)
             $table->text('alasan_pembelian')->nullable();

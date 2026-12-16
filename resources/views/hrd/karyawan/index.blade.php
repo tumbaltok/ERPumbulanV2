@@ -43,30 +43,46 @@
         </div>
     </div>
 
-    {{-- Pengaturan Batas Bulan Hangus Sisa Cuti Tahun Kemarin --}}
+    {{-- Pengaturan HRD: Batas Sisa Cuti & WhatsApp Admin --}}
     <div class="bg-white dark:bg-slate-800 rounded-3xl border border-amber-200/80 dark:border-amber-800/60 p-4 sm:p-5 shadow-xs">
-        <form action="{{ route('hrd.karyawan.settings') }}" method="POST" class="flex flex-col md:flex-row md:items-center justify-between gap-3 text-xs">
+        <form action="{{ route('hrd.karyawan.settings') }}" method="POST" class="grid grid-cols-1 lg:grid-cols-12 gap-4 items-end text-xs">
             @csrf
             @method('PUT')
-            <div class="space-y-0.5">
-                <span class="font-extrabold text-slate-800 dark:text-slate-100 flex items-center gap-1.5">
+            <div class="lg:col-span-5 space-y-1">
+                <label class="font-extrabold text-slate-800 dark:text-slate-100 flex items-center gap-1.5">
                     <i class="fa-solid fa-calendar-check text-amber-500"></i>
                     <span>Batas Berlaku Sisa Cuti Tahun Kemarin</span>
-                </span>
+                </label>
                 <p class="text-[11px] text-slate-500 dark:text-slate-400">
-                    Sisa cuti tahun lalu hanya dapat dipakai sampai akhir bulan terpilih (saat ini: <strong>{{ $carryOverMaxMonthName }}</strong>). Setelah melewati bulan tersebut, sisa tahun lalu hangus otomatis menjadi 0.
+                    Saat ini berlaku s.d. akhir <strong>{{ $carryOverMaxMonthName }}</strong>, setelahnya hangus menjadi 0.
                 </p>
-            </div>
-            <div class="flex items-center gap-2 shrink-0">
-                <select name="carry_over_max_month" class="px-3.5 py-2 rounded-xl bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-700 font-bold text-xs">
+                <select name="carry_over_max_month" class="w-full px-3.5 py-2 rounded-xl bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-700 font-bold text-xs">
                     @foreach($monthOptions as $num => $label)
                         <option value="{{ $num }}" {{ (int) $carryOverMaxMonth === (int) $num ? 'selected' : '' }}>
                             Akhir {{ $label }} (Bulan {{ $num }})
                         </option>
                     @endforeach
                 </select>
-                <button type="submit" class="px-4 py-2 rounded-xl bg-amber-500 hover:bg-amber-600 text-white font-bold cursor-pointer">
-                    Simpan Batas
+            </div>
+
+            <div class="lg:col-span-5 space-y-1">
+                <label class="font-extrabold text-slate-800 dark:text-slate-100 flex items-center gap-1.5">
+                    <i class="fa-brands fa-whatsapp text-emerald-500"></i>
+                    <span>Nomor WhatsApp Admin (Untuk Link Ubah Profil)</span>
+                </label>
+                <p class="text-[11px] text-slate-500 dark:text-slate-400">
+                    Ditampilkan sebagai link chat Admin pada halaman Profil karyawan.
+                </p>
+                <input type="text"
+                       name="admin_whatsapp_number"
+                       value="{{ old('admin_whatsapp_number', $adminWhatsappNumber) }}"
+                       placeholder="Contoh: 081234567890 atau 6281234567890"
+                       class="w-full px-3.5 py-2 rounded-xl bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-700 font-semibold text-xs">
+            </div>
+
+            <div class="lg:col-span-2 flex justify-end">
+                <button type="submit" class="w-full px-4 py-2.5 rounded-xl bg-amber-500 hover:bg-amber-600 text-white font-bold cursor-pointer">
+                    Simpan Pengaturan
                 </button>
             </div>
         </form>
@@ -127,14 +143,19 @@
                         @endphp
                         <tr class="hover:bg-slate-50/70 dark:hover:bg-slate-700/30">
                             <td class="px-5 py-4">
-                                <div class="flex items-center gap-2">
-                                    <span class="font-extrabold text-slate-800 dark:text-slate-100">{{ $emp->name }}</span>
-                                    @if(! $emp->is_active)
-                                        <span class="px-1.5 py-0.5 rounded bg-rose-100 text-rose-700 text-[10px] font-bold">Nonaktif</span>
-                                    @endif
+                                <div class="flex items-center gap-3">
+                                    <x-user-avatar :user="$emp" size="md" />
+                                    <div class="min-w-0">
+                                        <div class="flex items-center gap-2">
+                                            <span class="font-extrabold text-slate-800 dark:text-slate-100">{{ $emp->name }}</span>
+                                            @if(! $emp->is_active)
+                                                <span class="px-1.5 py-0.5 rounded bg-rose-100 text-rose-700 text-[10px] font-bold">Nonaktif</span>
+                                            @endif
+                                        </div>
+                                        <span class="text-[11px] text-slate-500 block">{{ $emp->email }} {{ $emp->nip ? '• ' . $emp->nip : '' }}</span>
+                                        <span class="text-[11px] text-sky-700 dark:text-sky-400 font-semibold block">{{ $emp->job_title }}</span>
+                                    </div>
                                 </div>
-                                <span class="text-[11px] text-slate-500 block">{{ $emp->email }} {{ $emp->nip ? '• ' . $emp->nip : '' }}</span>
-                                <span class="text-[11px] text-sky-700 dark:text-sky-400 font-semibold block">{{ $emp->job_title }}</span>
                             </td>
                             <td class="px-5 py-4">
                                 <span class="inline-block px-2 py-0.5 rounded-lg bg-sky-50 dark:bg-sky-950/40 text-sky-700 dark:text-sky-300 font-bold border border-sky-200 dark:border-sky-800">
@@ -159,7 +180,7 @@
                             </td>
                             <td class="px-5 py-4 text-center">
                                 <button type="button"
-                                        data-emp="{{ json_encode($emp->only(['id', 'name', 'role_id', 'station_id', 'job_title', 'schedule_type', 'sisa_cuti_tahun_lalu', 'kuota_cuti_tahun_berjalan', 'sisa_cuti_tahun_berjalan', 'is_active'])) }}"
+                                        data-emp="{{ json_encode($emp->only(['id', 'name', 'nip', 'gender', 'role_id', 'station_id', 'job_title', 'schedule_type', 'sisa_cuti_tahun_lalu', 'kuota_cuti_tahun_berjalan', 'sisa_cuti_tahun_berjalan', 'is_active'])) }}"
                                         data-shift="{{ $shiftChoice }}"
                                         onclick="openKaryawanModal(this)"
                                         class="px-3.5 py-2 rounded-xl bg-sky-600 hover:bg-sky-700 text-white font-bold inline-flex items-center gap-1.5 cursor-pointer">
@@ -200,6 +221,21 @@
 
             <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
                 <div>
+                    <label class="block font-bold text-slate-700 dark:text-slate-200 mb-1">Nama Lengkap</label>
+                    <input type="text" name="name" id="m_name" required class="w-full px-3 py-2.5 rounded-xl bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-700">
+                </div>
+                <div>
+                    <label class="block font-bold text-slate-700 dark:text-slate-200 mb-1">NIP / NIK Pegawai</label>
+                    <input type="text" name="nip" id="m_nip" class="w-full px-3 py-2.5 rounded-xl bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-700">
+                </div>
+                <div>
+                    <label class="block font-bold text-slate-700 dark:text-slate-200 mb-1">Jenis Kelamin</label>
+                    <select name="gender" id="m_gender" required class="w-full px-3 py-2.5 rounded-xl bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-700">
+                        <option value="Laki-laki">Laki-laki</option>
+                        <option value="Perempuan">Perempuan</option>
+                    </select>
+                </div>
+                <div>
                     <label class="block font-bold text-slate-700 dark:text-slate-200 mb-1">Role Hak Akses</label>
                     <select name="role_id" id="m_role_id" required class="w-full px-3 py-2.5 rounded-xl bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-700">
                         @foreach($roles as $role)
@@ -207,7 +243,7 @@
                         @endforeach
                     </select>
                 </div>
-                <div>
+                <div class="sm:col-span-2">
                     <label class="block font-bold text-slate-700 dark:text-slate-200 mb-1">Lokasi Kerja (Station)</label>
                     <select name="station_id" id="m_station_id" class="w-full px-3 py-2.5 rounded-xl bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-700">
                         <option value="">-- Belum Ditentukan --</option>
@@ -286,6 +322,9 @@
         const shiftChoice = btn.dataset.shift || 'pagi';
         document.getElementById('modalEmpTitle').textContent = 'Pengaturan: ' + emp.name;
         document.getElementById('editKaryawanForm').action = `${baseKaryawanUpdateUrl}/${emp.id}`;
+        document.getElementById('m_name').value = emp.name || '';
+        document.getElementById('m_nip').value = emp.nip || '';
+        document.getElementById('m_gender').value = emp.gender || 'Laki-laki';
         document.getElementById('m_role_id').value = emp.role_id || '';
         document.getElementById('m_station_id').value = emp.station_id || '';
         document.getElementById('m_job_title').value = emp.job_title || '';

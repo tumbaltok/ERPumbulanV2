@@ -30,4 +30,45 @@ class AppSetting extends Model
             ['value' => $value !== null ? (string) $value : null]
         );
     }
+
+    public static function adminWhatsappRaw(): string
+    {
+        $fromDb = trim((string) static::getValue('admin_whatsapp_number', ''));
+        if ($fromDb !== '') {
+            return $fromDb;
+        }
+
+        return trim((string) config('app.admin_whatsapp', ''));
+    }
+
+    public static function normalizeWhatsappDigits(?string $phone): ?string
+    {
+        $digits = preg_replace('/\D+/', '', (string) $phone);
+        if (! is_string($digits) || strlen($digits) < 8) {
+            return null;
+        }
+
+        if (str_starts_with($digits, '0')) {
+            $digits = '62'.substr($digits, 1);
+        } elseif (str_starts_with($digits, '8')) {
+            $digits = '62'.$digits;
+        }
+
+        return $digits;
+    }
+
+    public static function adminWhatsappUrl(?string $message = null): ?string
+    {
+        $digits = static::normalizeWhatsappDigits(static::adminWhatsappRaw());
+        if ($digits === null) {
+            return null;
+        }
+
+        $url = 'https://wa.me/'.$digits;
+        if ($message !== null && trim($message) !== '') {
+            $url .= '?text='.rawurlencode($message);
+        }
+
+        return $url;
+    }
 }

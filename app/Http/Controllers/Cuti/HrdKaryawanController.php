@@ -88,6 +88,7 @@ class HrdKaryawanController extends Controller
         $carryOverMaxMonth = $this->cutiService->getCarryOverMaxMonth();
         $carryOverMaxMonthName = $this->cutiService->getMonthNameIndonesian($carryOverMaxMonth);
         $carryOverActive = $this->cutiService->isCarryOverPeriodActive();
+        $adminWhatsappNumber = AppSetting::adminWhatsappRaw();
         $monthOptions = collect(range(1, 12))->mapWithKeys(fn (int $m) => [
             $m => $this->cutiService->getMonthNameIndonesian($m),
         ]);
@@ -106,6 +107,7 @@ class HrdKaryawanController extends Controller
             'carryOverMaxMonth',
             'carryOverMaxMonthName',
             'carryOverActive',
+            'adminWhatsappNumber',
             'monthOptions'
         ));
     }
@@ -113,24 +115,43 @@ class HrdKaryawanController extends Controller
     public function updateSettings(Request $request): RedirectResponse
     {
         $validated = $request->validate([
-            'carry_over_max_month' => ['required', 'integer', 'min:1', 'max:12'],
+            'carry_over_max_month' => ['sometimes', 'required', 'integer', 'min:1', 'max:12'],
+            'admin_whatsapp_number' => ['sometimes', 'nullable', 'string', 'max:30'],
         ]);
 
-        $newMaxMonth = (int) $validated['carry_over_max_month'];
-        AppSetting::setValue('carry_over_max_month', (string) $newMaxMonth);
-        $expiredCount = $this->cutiService->resetAnnualQuotaAllUsers();
+        $messages = [];
 
-        $monthName = $this->cutiService->getMonthNameIndonesian($newMaxMonth);
+        if (array_key_exists('carry_over_max_month', $validated)) {
+            $newMaxMonth = (int) $validated['carry_over_max_month'];
+            AppSetting::setValue('carry_over_max_month', (string) $newMaxMonth);
+            $expiredCount = $this->cutiService->resetAnnualQuotaAllUsers();
+            $monthName = $this->cutiService->getMonthNameIndonesian($newMaxMonth);
+            $messages[] = "Batas berlaku sisa cuti tahun kemarin diperbarui s.d. akhir bulan {$monthName} ({$expiredCount} akun disinkronkan).";
+        }
 
-        return back()->with(
-            'success',
-            "Batas berlaku sisa cuti tahun kemarin diperbarui s.d. akhir bulan {$monthName} ({$expiredCount} akun disinkronkan)."
-        );
+        if (array_key_exists('admin_whatsapp_number', $validated)) {
+            $rawWa = trim((string) ($validated['admin_whatsapp_number'] ?? ''));
+            if ($rawWa !== '' && AppSetting::normalizeWhatsappDigits($rawWa) === null) {
+                return back()->withErrors([
+                    'admin_whatsapp_number' => 'Nomor WhatsApp Admin minimal 8 digit angka (contoh: 081234567890 atau 6281234567890).',
+                ]);
+            }
+
+            AppSetting::setValue('admin_whatsapp_number', $rawWa);
+            $messages[] = $rawWa !== ''
+                ? "Nomor WhatsApp Admin diperbarui ({$rawWa})."
+                : 'Nomor WhatsApp Admin dikosongkan (mengikuti default .env jika tersedia).';
+        }
+
+        return back()->with('success', $messages ? implode(' ', $messages) : 'Pengaturan berhasil disimpan.');
     }
 
     public function update(Request $request, User $karyawan): RedirectResponse
     {
         $validated = $request->validate([
+            'name' => ['sometimes', 'required', 'string', 'max:255'],
+            'nip' => ['sometimes', 'nullable', 'string', 'max:50', Rule::unique('users', 'nip')->ignore($karyawan->id)],
+            'gender' => ['sometimes', 'required', Rule::in(['Laki-laki', 'Perempuan'])],
             'role_id' => ['required', 'exists:roles,id'],
             'station_id' => ['nullable', 'exists:stations,id'],
             'job_title' => ['required', 'string', 'max:150', Rule::in(User::allJobTitles())],
@@ -167,12 +188,12 @@ class HrdKaryawanController extends Controller
             /** @var User $lockedUser */
             $lockedUser = User::whereKey($karyawan->id)->lockForUpdate()->firstOrFail();
 
-            $lockedUser->update([
+            $lockedPayload = [
                 'role_id' => (int) $validated['role_id'],
                 'station_id' => ! empty($validated['station_id']) ? (int) $validated['station_id'] : null,
                 'job_title' => $validated['job_title'],
                 'schedule_type' => $validated['schedule_type'],
-                'normal_work_days' => $isRoster ? null : [1, 2, 3, 4, 5],
+                'normal_work_days' => $isRoster ? null : ['Mon', 'Tue', 'Wed', 'Thu', 'Fri'],
                 'normal_check_in' => $isRoster ? null : '07:00:00',
                 'normal_check_out' => $isRoster ? null : '16:00:00',
                 'roster_start_date' => $rosterAnchorDate,
@@ -181,7 +202,19 @@ class HrdKaryawanController extends Controller
                 'sisa_cuti_tahun_berjalan' => (int) $validated['sisa_cuti_tahun_berjalan'],
                 'cuti_quota_year' => (int) now()->year,
                 'is_active' => $request->has('is_active') ? $request->boolean('is_active') : $lockedUser->is_active,
-            ]);
+            ];
+
+            if (array_key_exists('name', $validated)) {
+                $lockedPayload['name'] = trim((string) $validated['name']);
+            }
+            if (array_key_exists('nip', $validated)) {
+                $lockedPayload['nip'] = ! empty($validated['nip']) ? trim((string) $validated['nip']) : null;
+            }
+            if (array_key_exists('gender', $validated)) {
+                $lockedPayload['gender'] = $validated['gender'];
+            }
+
+            $lockedUser->update($lockedPayload);
 
             $this->cutiService->syncUserSaldoTables($lockedUser);
         });

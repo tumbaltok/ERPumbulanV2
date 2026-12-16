@@ -91,7 +91,7 @@ class User extends Authenticatable implements MustVerifyEmail
         'gender',
         'role_id',
         'station_id',
-        'tmt_bekerja',
+        'avatar_path',
         'schedule_type',
         'normal_work_days',
         'normal_check_in',
@@ -118,7 +118,6 @@ class User extends Authenticatable implements MustVerifyEmail
         return [
             'email_verified_at' => 'datetime',
             'password' => 'hashed',
-            'tmt_bekerja' => 'date',
             'normal_work_days' => 'array',
             'roster_start_date' => 'date',
             'sisa_cuti_tahun_lalu' => 'integer',
@@ -242,5 +241,31 @@ class User extends Authenticatable implements MustVerifyEmail
     public function getScheduleLabelAttribute(): string
     {
         return $this->isRoster() ? 'Roster / Shift (Rotasi Selasa)' : 'Reguler (Senin – Jumat)';
+    }
+
+    public function getAvatarUrlAttribute(): ?string
+    {
+        if (! $this->avatar_path || ! $this->id) {
+            return null;
+        }
+
+        return route('avatar.show', [
+            'user' => $this->id,
+            'v' => $this->updated_at?->timestamp ?? 1,
+        ]);
+    }
+
+    public function getInitialsAttribute(): string
+    {
+        $words = preg_split('/\s+/', trim((string) $this->name)) ?: [];
+        $words = array_values(array_filter($words, fn (string $w) => $w !== ''));
+
+        if (count($words) >= 2) {
+            return strtoupper(mb_substr($words[0], 0, 1).mb_substr($words[1], 0, 1));
+        }
+
+        $single = $words[0] ?? 'U';
+
+        return strtoupper(mb_substr($single, 0, 2));
     }
 }

@@ -11,7 +11,7 @@
                 </div>
                 <div>
                     <h2 class="text-lg sm:text-xl font-black text-slate-800 dark:text-slate-100">Profil Kepegawaian</h2>
-                    <p class="text-xs text-slate-500 dark:text-slate-400">Kelola jabatan, lokasi kerja, dan jadwal kedinasan Anda.</p>
+                    <p class="text-xs text-slate-500 dark:text-slate-400">Kelola foto profil (avatar), kata sandi akun, dan lihat informasi kepegawaian Anda.</p>
                 </div>
             </div>
             <div class="px-3.5 py-2 rounded-2xl bg-sky-50 dark:bg-sky-950/40 border border-sky-200 dark:border-sky-800 text-xs font-bold text-sky-700 dark:text-sky-300">
@@ -19,10 +19,11 @@
             </div>
         </div>
 
-        <form action="{{ route('profile.update') }}" method="POST" class="p-6 space-y-6">
+        <form action="{{ route('profile.update') }}" method="POST" enctype="multipart/form-data" class="p-6 space-y-6">
             @csrf
             @method('PUT')
 
+            {{-- Ringkasan Kuota & Hak Akses --}}
             <div class="grid grid-cols-1 sm:grid-cols-3 gap-4 p-4 rounded-2xl bg-slate-50 dark:bg-slate-900/50 border border-slate-200/80 dark:border-slate-700/80 text-center">
                 <div>
                     <span class="text-[10px] font-bold uppercase text-slate-400 block">Sisa Cuti Tahun Lalu</span>
@@ -41,23 +42,106 @@
                 </div>
             </div>
 
+            {{-- Seksi Foto Profil / Avatar (Dapat Diubah User & HRD) --}}
+            <div class="p-4 sm:p-5 rounded-2xl bg-sky-50/60 dark:bg-sky-950/20 border border-sky-200/80 dark:border-sky-800/60 flex flex-col sm:flex-row sm:items-center gap-5">
+                <div class="flex items-center gap-4 shrink-0">
+                    <x-user-avatar :user="$user" size="lg" id="avatarPreviewImg" fallback-id="avatarPreviewFallback" />
+                </div>
+
+                <div class="flex-1 space-y-2.5">
+                    <div>
+                        <span class="text-xs font-extrabold text-sky-700 dark:text-sky-300 uppercase tracking-wider flex items-center gap-1.5">
+                            <i class="fa-solid fa-camera"></i>
+                            <span>Foto Profil (Avatar)</span>
+                        </span>
+                        <p class="text-[11px] text-slate-600 dark:text-slate-400 mt-0.5">
+                            Foto ini dapat diubah kapan saja (termasuk untuk Staff HRD) dan akan tampil berbentuk bulat pada header aplikasi. Format: JPG, PNG, WEBP (Maks. 2 MB).
+                        </p>
+                    </div>
+
+                    <div class="flex flex-wrap items-center gap-3">
+                        <label for="avatarInput"
+                               class="inline-flex items-center gap-2 px-4 py-2 rounded-xl bg-sky-600 hover:bg-sky-700 text-white text-xs font-bold shadow-xs transition cursor-pointer">
+                            <i class="fa-solid fa-upload"></i>
+                            <span>Pilih Foto Avatar</span>
+                        </label>
+                        <input type="file" name="avatar" id="avatarInput" accept="image/png,image/jpeg,image/webp" class="hidden" onchange="previewProfileAvatar(this)">
+                        <span id="avatarFileName" class="text-[11px] text-slate-500 dark:text-slate-400 font-medium">
+                            Belum ada file baru dipilih
+                        </span>
+                    </div>
+
+                    @if ($user->avatar_path)
+                        <label class="inline-flex items-center gap-2 text-xs font-semibold text-rose-600 dark:text-rose-400 cursor-pointer pt-0.5">
+                            <input type="checkbox" name="remove_avatar" value="1" class="rounded border-rose-300 text-rose-600 focus:ring-rose-500">
+                            <span>Hapus foto avatar saat ini (kembalikan ke inisial)</span>
+                        </label>
+                    @endif
+                </div>
+            </div>
+
+            {{-- Info Penguncian Data & Link WhatsApp Admin --}}
+            <div class="p-4 rounded-2xl bg-amber-50/90 dark:bg-amber-950/30 border border-amber-200 dark:border-amber-800/70 flex items-start gap-3">
+                <div class="w-9 h-9 rounded-xl bg-amber-500 text-white flex items-center justify-center shrink-0 mt-0.5 shadow-xs">
+                    <i class="fa-solid fa-lock"></i>
+                </div>
+                <div class="flex-1 text-xs leading-relaxed text-amber-950 dark:text-amber-100 space-y-1">
+                    <p class="font-extrabold">Data Identitas Kepegawaian &amp; Jadwal Dikunci (Read-Only)</p>
+                    <p>
+                        Data nama, NIP, email, jabatan, jenis kelamin, lokasi kerja, dan jadwal kedinasan dinonaktifkan untuk seluruh akun (termasuk Staff HRD) agar tidak diubah sembarangan.
+                        Jika terjadi kesalahan input atau Anda ingin melakukan perubahan data, silakan
+                        @if ($adminWhatsappUrl)
+                            <a href="{{ $adminWhatsappUrl }}"
+                               target="_blank"
+                               rel="noopener noreferrer"
+                               class="inline-flex items-center gap-1 font-extrabold text-emerald-700 dark:text-emerald-300 underline decoration-emerald-500 hover:text-emerald-800 dark:hover:text-emerald-200">
+                                <i class="fa-brands fa-whatsapp text-sm"></i>
+                                <span>hubungi Admin melalui WhatsApp ({{ $adminWhatsappDisplay }})</span>
+                            </a>.
+                        @else
+                            <span class="font-extrabold text-amber-900 dark:text-amber-200 underline decoration-dotted">
+                                hubungi Admin via WhatsApp
+                            </span>
+                            <span class="text-[11px] text-amber-800 dark:text-amber-300">
+                                (Nomor WhatsApp Admin belum diatur{{ $user->isHrd() ? ' — atur di menu Karyawan, Jadwal & Kuota atau .env ADMIN_WHATSAPP_NUMBER' : '' }}).
+                            </span>
+                        @endif
+                    </p>
+                </div>
+            </div>
+
+            {{-- Field Identitas Kepegawaian (Disabled untuk Karyawan & Staff HRD) --}}
             <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
                 <div>
-                    <label class="block text-xs font-bold text-slate-700 dark:text-slate-200 uppercase mb-1.5">Nama Lengkap</label>
-                    <input type="text" name="name" value="{{ old('name', $user->name) }}" required
-                        class="w-full px-3.5 py-2.5 bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded-xl text-sm">
+                    <label class="block text-xs font-bold text-slate-600 dark:text-slate-300 uppercase mb-1.5">
+                        Nama Lengkap <i class="fa-solid fa-lock text-[10px] text-slate-400 ml-1"></i>
+                    </label>
+                    <input type="text" value="{{ $user->name }}" disabled
+                        class="w-full px-3.5 py-2.5 bg-slate-100 dark:bg-slate-900/70 text-slate-500 dark:text-slate-400 border border-slate-200 dark:border-slate-700 rounded-xl text-sm cursor-not-allowed">
                 </div>
 
                 <div>
-                    <label class="block text-xs font-bold text-slate-700 dark:text-slate-200 uppercase mb-1.5">NIP / NIK Pegawai</label>
-                    <input type="text" name="nip" value="{{ old('nip', $user->nip) }}"
-                        class="w-full px-3.5 py-2.5 bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded-xl text-sm">
+                    <label class="block text-xs font-bold text-slate-600 dark:text-slate-300 uppercase mb-1.5">
+                        NIP / NIK Pegawai <i class="fa-solid fa-lock text-[10px] text-slate-400 ml-1"></i>
+                    </label>
+                    <input type="text" value="{{ $user->nip ?: '-' }}" disabled
+                        class="w-full px-3.5 py-2.5 bg-slate-100 dark:bg-slate-900/70 text-slate-500 dark:text-slate-400 border border-slate-200 dark:border-slate-700 rounded-xl text-sm cursor-not-allowed">
                 </div>
 
                 <div>
-                    <label class="block text-xs font-bold text-slate-700 dark:text-slate-200 uppercase mb-1.5">Bagian / Jabatan (Job Title)</label>
-                    <select name="job_title" required class="w-full px-3.5 py-2.5 bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded-xl text-sm">
-                        @php $currentJob = old('job_title', $user->job_title); @endphp
+                    <label class="block text-xs font-bold text-slate-600 dark:text-slate-300 uppercase mb-1.5">
+                        Alamat Email <i class="fa-solid fa-lock text-[10px] text-slate-400 ml-1"></i>
+                    </label>
+                    <input type="email" value="{{ $user->email }}" disabled
+                        class="w-full px-3.5 py-2.5 bg-slate-100 dark:bg-slate-900/70 text-slate-500 dark:text-slate-400 border border-slate-200 dark:border-slate-700 rounded-xl text-sm cursor-not-allowed">
+                </div>
+
+                <div>
+                    <label class="block text-xs font-bold text-slate-600 dark:text-slate-300 uppercase mb-1.5">
+                        Bagian / Jabatan (Job Title) <i class="fa-solid fa-lock text-[10px] text-slate-400 ml-1"></i>
+                    </label>
+                    <select disabled class="w-full px-3.5 py-2.5 bg-slate-100 dark:bg-slate-900/70 text-slate-500 dark:text-slate-400 border border-slate-200 dark:border-slate-700 rounded-xl text-sm cursor-not-allowed">
+                        @php $currentJob = $user->job_title; @endphp
                         @if($currentJob && !in_array($currentJob, $daftarJobTitle, true))
                             <option value="{{ $currentJob }}" selected>{{ $currentJob }}</option>
                         @endif
@@ -70,34 +154,32 @@
                 </div>
 
                 <div>
-                    <label class="block text-xs font-bold text-slate-700 dark:text-slate-200 uppercase mb-1.5">Jenis Kelamin</label>
-                    <select name="gender" required class="w-full px-3.5 py-2.5 bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded-xl text-sm">
-                        <option value="Laki-laki" {{ old('gender', $user->gender) === 'Laki-laki' ? 'selected' : '' }}>Laki-laki</option>
-                        <option value="Perempuan" {{ old('gender', $user->gender) === 'Perempuan' ? 'selected' : '' }}>Perempuan</option>
+                    <label class="block text-xs font-bold text-slate-600 dark:text-slate-300 uppercase mb-1.5">
+                        Jenis Kelamin <i class="fa-solid fa-lock text-[10px] text-slate-400 ml-1"></i>
+                    </label>
+                    <select disabled class="w-full px-3.5 py-2.5 bg-slate-100 dark:bg-slate-900/70 text-slate-500 dark:text-slate-400 border border-slate-200 dark:border-slate-700 rounded-xl text-sm cursor-not-allowed">
+                        <option value="Laki-laki" {{ $user->gender === 'Laki-laki' ? 'selected' : '' }}>Laki-laki</option>
+                        <option value="Perempuan" {{ $user->gender === 'Perempuan' ? 'selected' : '' }}>Perempuan</option>
                     </select>
                 </div>
 
                 <div>
-                    <label class="block text-xs font-bold text-slate-700 dark:text-slate-200 uppercase mb-1.5">Lokasi Kerja (Station)</label>
-                    <select name="station_id" required class="w-full px-3.5 py-2.5 bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded-xl text-sm">
+                    <label class="block text-xs font-bold text-slate-600 dark:text-slate-300 uppercase mb-1.5">
+                        Lokasi Kerja (Station) <i class="fa-solid fa-lock text-[10px] text-slate-400 ml-1"></i>
+                    </label>
+                    <select disabled class="w-full px-3.5 py-2.5 bg-slate-100 dark:bg-slate-900/70 text-slate-500 dark:text-slate-400 border border-slate-200 dark:border-slate-700 rounded-xl text-sm cursor-not-allowed">
                         @foreach($daftarStasiun as $st)
-                            <option value="{{ $st->id }}" {{ (string) old('station_id', $user->station_id) === (string) $st->id ? 'selected' : '' }}>
+                            <option value="{{ $st->id }}" {{ (string) $user->station_id === (string) $st->id ? 'selected' : '' }}>
                                 {{ $st->name }}
                             </option>
                         @endforeach
                     </select>
                 </div>
-
-                <div>
-                    <label class="block text-xs font-bold text-slate-700 dark:text-slate-200 uppercase mb-1.5">TMT Bekerja</label>
-                    <input type="date" name="tmt_bekerja" value="{{ old('tmt_bekerja', optional($user->tmt_bekerja)->format('Y-m-d')) }}"
-                        class="w-full px-3.5 py-2.5 bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded-xl text-sm">
-                </div>
             </div>
 
-            {{-- Seksi Jadwal Kerja Kedinasan --}}
+            {{-- Seksi Jadwal Kerja Kedinasan (Disabled / Read-Only) --}}
             @php
-                $defaultShiftChoice = old('current_shift_choice', ($rosterPreview[0]['shift_type'] ?? 'pagi'));
+                $defaultShiftChoice = $rosterPreview[0]['shift_type'] ?? 'pagi';
                 if (!in_array($defaultShiftChoice, ['pagi', 'malam', 'libur'], true)) {
                     $defaultShiftChoice = 'pagi';
                 }
@@ -105,8 +187,10 @@
             <div class="p-4 rounded-2xl bg-slate-50 dark:bg-slate-900/50 border border-slate-200 dark:border-slate-700 space-y-4">
                 <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
                     <div>
-                        <span class="text-xs font-bold text-sky-600 dark:text-sky-400 uppercase tracking-wider block">
-                            <i class="fa-solid fa-clock-rotate-left mr-1"></i> Jadwal Kerja Kedinasan
+                        <span class="text-xs font-bold text-slate-700 dark:text-slate-200 uppercase tracking-wider flex items-center gap-1.5">
+                            <i class="fa-solid fa-clock-rotate-left text-sky-600"></i>
+                            <span>Jadwal Kerja Kedinasan</span>
+                            <i class="fa-solid fa-lock text-[10px] text-slate-400"></i>
                         </span>
                         <p class="text-[11px] text-slate-500 dark:text-slate-400 mt-0.5">
                             Menentukan status bekerja saat ini (<strong>ON / OFF</strong>) dan perhitungan hari kerja cuti.
@@ -118,57 +202,56 @@
                     </span>
                 </div>
 
-                <div class="grid grid-cols-1 md:grid-cols-2 gap-3">
-                    <label class="cursor-pointer block">
-                        <input type="radio" name="schedule_type" value="normal" class="peer sr-only"
-                            {{ old('schedule_type', $user->schedule_type ?? 'normal') === 'normal' ? 'checked' : '' }} onchange="toggleProfileSchedule()">
-                        <div class="p-3.5 rounded-2xl border-2 border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 peer-checked:border-sky-500 peer-checked:bg-sky-50/70 dark:peer-checked:bg-sky-950/30 transition-all">
+                <div class="grid grid-cols-1 md:grid-cols-2 gap-3 opacity-80">
+                    <label class="cursor-not-allowed block">
+                        <input type="radio" disabled class="peer sr-only"
+                            {{ ($user->schedule_type ?? 'normal') === 'normal' ? 'checked' : '' }}>
+                        <div class="p-3.5 rounded-2xl border-2 border-slate-200 dark:border-slate-700 bg-slate-100/80 dark:bg-slate-800/70 peer-checked:border-sky-500 peer-checked:bg-sky-50/70 dark:peer-checked:bg-sky-950/30 transition-all">
                             <span class="text-xs font-extrabold text-slate-800 dark:text-slate-100 block">Reguler (Senin – Jumat)</span>
-                            <span class="text-[11px] text-slate-500 dark:text-slate-400">07:00 – 16:00 WIB, Sabtu/Minggu & Hari Libur Nasional OFF.</span>
+                            <span class="text-[11px] text-slate-500 dark:text-slate-400">07:00 – 16:00 WIB, Sabtu/Minggu &amp; Hari Libur Nasional OFF.</span>
                         </div>
                     </label>
-                    <label class="cursor-pointer block">
-                        <input type="radio" name="schedule_type" value="roster" class="peer sr-only"
-                            {{ old('schedule_type', $user->schedule_type ?? 'normal') === 'roster' ? 'checked' : '' }} onchange="toggleProfileSchedule()">
-                        <div class="p-3.5 rounded-2xl border-2 border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 peer-checked:border-cyan-500 peer-checked:bg-cyan-50/70 dark:peer-checked:bg-cyan-950/30 transition-all">
+                    <label class="cursor-not-allowed block">
+                        <input type="radio" disabled class="peer sr-only"
+                            {{ ($user->schedule_type ?? 'normal') === 'roster' ? 'checked' : '' }}>
+                        <div class="p-3.5 rounded-2xl border-2 border-slate-200 dark:border-slate-700 bg-slate-100/80 dark:bg-slate-800/70 peer-checked:border-cyan-500 peer-checked:bg-cyan-50/70 dark:peer-checked:bg-cyan-950/30 transition-all">
                             <span class="text-xs font-extrabold text-slate-800 dark:text-slate-100 block">Roster (Rotasi Setiap Selasa 07:00)</span>
                             <span class="text-[11px] text-slate-500 dark:text-slate-400">1 minggu Pagi → 1 minggu Malam → 1 minggu Libur.</span>
                         </div>
                     </label>
                 </div>
 
-                <div id="profile_roster_box" class="hidden space-y-3 pt-2 border-t border-slate-200 dark:border-slate-700">
-                    <label class="block text-xs font-bold text-slate-700 dark:text-slate-200 uppercase">Posisi Shift Minggu Berjalan Ini</label>
-                    <div class="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
-                        <label class="cursor-pointer">
-                            <input type="radio" name="current_shift_choice" value="pagi" class="peer sr-only"
-                                {{ $defaultShiftChoice === 'pagi' ? 'checked' : '' }}>
-                            <div class="p-2.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 peer-checked:border-amber-500 peer-checked:bg-amber-50 dark:peer-checked:bg-amber-950/40 text-center">
-                                <span class="text-xs font-bold block">Shift Pagi</span>
-                                <span class="text-[10px] text-slate-500">07:00 – 19:00</span>
-                            </div>
-                        </label>
-                        <label class="cursor-pointer">
-                            <input type="radio" name="current_shift_choice" value="malam" class="peer sr-only"
-                                {{ $defaultShiftChoice === 'malam' ? 'checked' : '' }}>
-                            <div class="p-2.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 peer-checked:border-indigo-500 peer-checked:bg-indigo-50 dark:peer-checked:bg-indigo-950/40 text-center">
-                                <span class="text-xs font-bold block">Shift Malam</span>
-                                <span class="text-[10px] text-slate-500">19:00 – 07:00</span>
-                            </div>
-                        </label>
-                        <label class="cursor-pointer">
-                            <input type="radio" name="current_shift_choice" value="libur" class="peer sr-only"
-                                {{ $defaultShiftChoice === 'libur' ? 'checked' : '' }}>
-                            <div class="p-2.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 peer-checked:border-slate-500 peer-checked:bg-slate-200 dark:peer-checked:bg-slate-700 text-center">
-                                <span class="text-xs font-bold block">Sedang Libur</span>
-                                <span class="text-[10px] text-slate-500">Off 1 Minggu</span>
-                            </div>
-                        </label>
+                @if ($user->isRoster())
+                    <div class="space-y-3 pt-2 border-t border-slate-200 dark:border-slate-700 opacity-80">
+                        <label class="block text-xs font-bold text-slate-600 dark:text-slate-300 uppercase">Posisi Shift Minggu Berjalan Ini</label>
+                        <div class="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
+                            <label class="cursor-not-allowed">
+                                <input type="radio" disabled class="peer sr-only" {{ $defaultShiftChoice === 'pagi' ? 'checked' : '' }}>
+                                <div class="p-2.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-100 dark:bg-slate-800 peer-checked:border-amber-500 peer-checked:bg-amber-50 dark:peer-checked:bg-amber-950/40 text-center">
+                                    <span class="text-xs font-bold block">Shift Pagi</span>
+                                    <span class="text-[10px] text-slate-500">07:00 – 19:00</span>
+                                </div>
+                            </label>
+                            <label class="cursor-not-allowed">
+                                <input type="radio" disabled class="peer sr-only" {{ $defaultShiftChoice === 'malam' ? 'checked' : '' }}>
+                                <div class="p-2.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-100 dark:bg-slate-800 peer-checked:border-indigo-500 peer-checked:bg-indigo-50 dark:peer-checked:bg-indigo-950/40 text-center">
+                                    <span class="text-xs font-bold block">Shift Malam</span>
+                                    <span class="text-[10px] text-slate-500">19:00 – 07:00</span>
+                                </div>
+                            </label>
+                            <label class="cursor-not-allowed">
+                                <input type="radio" disabled class="peer sr-only" {{ $defaultShiftChoice === 'libur' ? 'checked' : '' }}>
+                                <div class="p-2.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-100 dark:bg-slate-800 peer-checked:border-slate-500 peer-checked:bg-slate-200 dark:peer-checked:bg-slate-700 text-center">
+                                    <span class="text-xs font-bold block">Sedang Libur</span>
+                                    <span class="text-[10px] text-slate-500">Off 1 Minggu</span>
+                                </div>
+                            </label>
+                        </div>
                     </div>
-                </div>
+                @endif
             </div>
 
-            {{-- Ubah Kata Sandi --}}
+            {{-- Ubah Kata Sandi (Diizinkan) --}}
             <div class="grid grid-cols-1 md:grid-cols-2 gap-4 pt-2 border-t border-slate-100 dark:border-slate-700">
                 <div>
                     <label class="block text-xs font-bold text-slate-700 dark:text-slate-200 uppercase mb-1.5">Kata Sandi Baru (Opsional)</label>
@@ -185,7 +268,7 @@
             <div class="flex justify-end">
                 <button type="submit"
                     class="px-6 py-3 rounded-2xl bg-gradient-to-r from-sky-600 to-cyan-600 hover:from-sky-700 hover:to-cyan-700 text-white font-bold text-xs sm:text-sm shadow-md cursor-pointer">
-                    <i class="fa-solid fa-floppy-disk mr-1.5"></i> Simpan Perubahan Profil
+                    <i class="fa-solid fa-floppy-disk mr-1.5"></i> Simpan Avatar &amp; Kata Sandi
                 </button>
             </div>
         </form>
@@ -193,12 +276,31 @@
 </div>
 @push('scripts')
 <script>
-    function toggleProfileSchedule() {
-        const type = document.querySelector('input[name="schedule_type"]:checked')?.value || 'normal';
-        const box = document.getElementById('profile_roster_box');
-        if (box) box.classList.toggle('hidden', type !== 'roster');
+    function previewProfileAvatar(input) {
+        const file = input.files && input.files[0];
+        const fileNameEl = document.getElementById('avatarFileName');
+        const imgEl = document.getElementById('avatarPreviewImg');
+        const fallbackEl = document.getElementById('avatarPreviewFallback');
+
+        if (!file) {
+            if (fileNameEl) fileNameEl.textContent = 'Belum ada file baru dipilih';
+            return;
+        }
+
+        if (fileNameEl) fileNameEl.textContent = file.name;
+
+        const reader = new FileReader();
+        reader.onload = function (e) {
+            if (imgEl && e.target?.result) {
+                imgEl.src = e.target.result;
+                imgEl.classList.remove('hidden');
+            }
+            if (fallbackEl) {
+                fallbackEl.classList.add('hidden');
+            }
+        };
+        reader.readAsDataURL(file);
     }
-    toggleProfileSchedule();
 </script>
 @endpush
 @endsection

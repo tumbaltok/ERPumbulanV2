@@ -15,7 +15,9 @@ use Carbon\Carbon;
 use Database\Seeders\MasterDataSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\UploadedFile;
+use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\Http;
+use Illuminate\Support\Facades\Schema;
 use Illuminate\Support\Facades\Storage;
 use Tests\TestCase;
 
@@ -654,5 +656,99 @@ class ScheduleAndHrdAdminTest extends TestCase
         $this->get(route('register'))
             ->assertOk()
             ->assertDontSee('Kantor Cabang Malang Baru');
+    }
+
+    public function test_profile_disables_employee_and_hrd_fields_removes_tmt_adds_wa_link_and_supports_avatar(): void
+    {
+        Storage::fake('public');
+
+        // Kolom tmt_bekerja sudah dihapus dan avatar_path tersedia di users
+        $this->assertFalse(Schema::hasColumn('users', 'tmt_bekerja'));
+        $this->assertTrue(Schema::hasColumn('users', 'avatar_path'));
+
+        $yoga = User::where('email', 'yoga@umbulan.local')->firstOrFail();
+        $hrd = User::where('email', 'hrd@umbulan.local')->firstOrFail();
+        $otherStation = Station::where('id', '!=', $yoga->station_id)->firstOrFail();
+
+        // HRD mengatur nomor WhatsApp Admin melalui pengaturan karyawan
+        $this->actingAs($hrd)->put(route('hrd.karyawan.settings'), [
+            'carry_over_max_month' => 6,
+            'admin_whatsapp_number' => '0812-3456-7890',
+        ])->assertRedirect();
+
+        // Halaman Profil tidak menampilkan TMT Bekerja, menampilkan link WA Admin, & mengunci field (baik Karyawan maupun HRD)
+        foreach ([$yoga, $hrd] as $actor) {
+            \Illuminate\Support\Facades\Auth::logout();
+            $profileResponse = $this->actingAs($actor)->get(route('profile.edit'))->assertOk();
+            $profileResponse->assertDontSee('TMT Bekerja');
+            $profileResponse->assertSee('https://wa.me/6281234567890', false);
+            $profileResponse->assertSee('Data Identitas Kepegawaian');
+            $profileResponse->assertSee('Foto Profil (Avatar)');
+
+            // Manipulasi payload PUT /profile tidak boleh mengubah nama, NIP, jabatan, gender, stasiun, atau jadwal (baik user maupun HRD)
+            $originalName = $actor->name;
+            $originalJob = $actor->job_title;
+            $originalStation = $actor->station_id;
+            $originalSchedule = $actor->schedule_type;
+
+            $avatarFile = UploadedFile::fake()->image('avatar-baru.png', 200, 200);
+
+            $this->actingAs($actor)->put(route('profile.update'), [
+                'name' => 'Nama Bajakan',
+                'nip' => 'HACK-999',
+                'job_title' => 'GENERAL MANAGER',
+                'gender' => $actor->gender === 'Laki-laki' ? 'Perempuan' : 'Laki-laki',
+                'station_id' => $otherStation->id,
+                'schedule_type' => User::SCHEDULE_ROSTER,
+                'avatar' => $avatarFile,
+                'password' => 'SandiBaru123!',
+                'password_confirmation' => 'SandiBaru123!',
+            ])->assertRedirect(route('profile.edit'));
+
+            $fresh = $actor->fresh();
+            $this->assertSame($originalName, $fresh->name);
+            $this->assertSame($originalJob, $fresh->job_title);
+            $this->assertSame($originalStation, $fresh->station_id);
+            $this->assertSame($originalSchedule, $fresh->schedule_type);
+            $this->assertTrue(Hash::check('SandiBaru123!', $fresh->password));
+
+            // Avatar tersimpan, dapat diakses via route avatar, dan tampil pada header
+            $this->assertNotNull($fresh->avatar_path);
+            Storage::disk('public')->assertExists($fresh->avatar_path);
+
+            $this->actingAs($fresh)->get(route('avatar.show', $fresh))->assertOk();
+            $this->actingAs($fresh)->get(route('dashboard'))
+                ->assertOk()
+                ->assertSee(route('avatar.show', $fresh), false);
+
+            // Hapus avatar mengembalikan ke fallback inisial & menghapus file fisik
+            $oldPath = $fresh->avatar_path;
+            $this->actingAs($fresh)->put(route('profile.update'), [
+                'remove_avatar' => '1',
+            ])->assertRedirect(route('profile.edit'));
+
+            $this->assertNull($fresh->fresh()->avatar_path);
+            Storage::disk('public')->assertMissing($oldPath);
+        }
+
+        // Ketika karyawan menghubungi Admin/HRD, HRD tetap dapat memperbaiki nama/NIP/gender dari menu Karyawan
+        \Illuminate\Support\Facades\Auth::logout();
+        $this->actingAs($hrd)->put(route('hrd.karyawan.update', $yoga), [
+            'name' => 'Yoga Pratama',
+            'nip' => 'EMP-2024999',
+            'gender' => 'Laki-laki',
+            'role_id' => $yoga->role_id,
+            'station_id' => $otherStation->id,
+            'job_title' => $yoga->job_title,
+            'schedule_type' => $yoga->schedule_type,
+            'sisa_cuti_tahun_lalu' => $yoga->sisa_cuti_tahun_lalu,
+            'kuota_cuti_tahun_berjalan' => $yoga->kuota_cuti_tahun_berjalan,
+            'sisa_cuti_tahun_berjalan' => $yoga->sisa_cuti_tahun_berjalan,
+        ])->assertRedirect();
+
+        $updatedYoga = $yoga->fresh();
+        $this->assertSame('Yoga Pratama', $updatedYoga->name);
+        $this->assertSame('EMP-2024999', $updatedYoga->nip);
+        $this->assertSame($otherStation->id, $updatedYoga->station_id);
     }
 }

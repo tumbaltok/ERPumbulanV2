@@ -19,8 +19,6 @@ return new class extends Migration
             $table->unsignedInteger('total_hari');
             $table->boolean('tunjangan_cuti')->nullable();
             $table->text('alasan_cuti');
-            $table->foreignId('approver_level_1_id')->nullable()->constrained('users')->nullOnDelete();
-            $table->foreignId('approver_level_2_id')->nullable()->constrained('users')->nullOnDelete();
             $table->string('status', 40)->default('menunggu_upload_ttd')->index();
             $table->string('scan_dokumen_path')->nullable();
             $table->string('scan_dokumen_original_name')->nullable();

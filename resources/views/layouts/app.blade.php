@@ -487,9 +487,7 @@
                             <p class="text-xs font-bold text-slate-800 dark:text-slate-100 leading-tight max-w-[140px] truncate">{{ $authUser->name }}</p>
                             <p class="text-[10px] font-semibold text-sky-600 dark:text-sky-400 leading-tight max-w-[140px] truncate">{{ $authUser->job_title ?: ($authUser->role->role_name ?? 'Karyawan') }}</p>
                         </div>
-                        <div class="w-8 h-8 rounded-full shrink-0 bg-gradient-to-tr from-sky-600 to-cyan-500 text-white font-black text-xs flex items-center justify-center shadow-xs">
-                            {{ strtoupper(substr($authUser->name ?? 'U', 0, 2)) }}
-                        </div>
+                        <x-user-avatar :user="$authUser" size="sm" />
                     </button>
 
                     <div id="profileMenuDropdown"
@@ -501,7 +499,7 @@
                         <a href="{{ route('profile.edit') }}"
                            class="flex items-center gap-2.5 px-4 py-2.5 text-slate-700 dark:text-slate-200 hover:bg-sky-50 dark:hover:bg-slate-800 font-semibold">
                             <i class="fa-solid fa-user-gear text-sky-600 w-4 text-center"></i>
-                            <span>Profil &amp; Jadwal Kerja</span>
+                            <span>Profil &amp; Foto Saya</span>
                         </a>
                         <form action="{{ route('logout') }}" method="POST" class="border-t border-slate-100 dark:border-slate-800 mt-1 pt-1">
                             @csrf
@@ -533,6 +531,15 @@
                         <i class="fa-solid fa-circle-exclamation"></i>
                     </div>
                     <div class="flex-1 pt-1">{{ session('error') }}</div>
+                </div>
+            @endif
+
+            @if (session('info'))
+                <div class="p-4 bg-sky-50 dark:bg-sky-950/40 border border-sky-200 dark:border-sky-800/70 text-sky-800 dark:text-sky-200 rounded-2xl text-xs sm:text-sm font-semibold flex items-start gap-3 shadow-xs">
+                    <div class="w-8 h-8 rounded-xl bg-sky-500 text-white flex items-center justify-center shrink-0">
+                        <i class="fa-solid fa-circle-info"></i>
+                    </div>
+                    <div class="flex-1 pt-1">{{ session('info') }}</div>
                 </div>
             @endif
 

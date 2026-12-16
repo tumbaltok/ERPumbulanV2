@@ -3,6 +3,7 @@
 namespace App\Http\Controllers;
 
 use App\Http\Requests\Profile\UpdateProfileRequest;
+use App\Models\AppSetting;
 use App\Models\Station;
 use App\Models\User;
 use App\Services\CutiService;
@@ -10,7 +11,9 @@ use App\Services\ScheduleService;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Hash;
+use Illuminate\Support\Facades\Storage;
 use Illuminate\View\View;
+use Symfony\Component\HttpFoundation\BinaryFileResponse;
 
 class ProfileController extends Controller
 {
@@ -35,6 +38,14 @@ class ProfileController extends Controller
         $carryOverMaxMonthName = $this->cutiService->getMonthNameIndonesian($carryOverMaxMonth);
         $carryOverActive = $this->cutiService->isCarryOverPeriodActive();
 
+        $adminWhatsappDisplay = AppSetting::adminWhatsappRaw();
+        $waMessage = sprintf(
+            'Halo Admin PT META Adhya Tirta Umbulan, saya %s (%s) ingin mengajukan perubahan/perbaikan data profil kepegawaian.',
+            $user->name,
+            $user->nip ?: $user->email
+        );
+        $adminWhatsappUrl = AppSetting::adminWhatsappUrl($waMessage);
+
         return view('profile.edit', compact(
             'user',
             'daftarStasiun',
@@ -44,7 +55,9 @@ class ProfileController extends Controller
             'rosterPreview',
             'carryOverMaxMonth',
             'carryOverMaxMonthName',
-            'carryOverActive'
+            'carryOverActive',
+            'adminWhatsappDisplay',
+            'adminWhatsappUrl'
         ));
     }
 
@@ -54,38 +67,50 @@ class ProfileController extends Controller
         $user = Auth::user();
         $data = $request->validated();
 
-        $scheduleType = $data['schedule_type'];
+        $updatePayload = [];
 
-        $updatePayload = [
-            'nip' => ! empty($data['nip']) ? $data['nip'] : null,
-            'name' => $data['name'],
-            'job_title' => $data['job_title'],
-            'gender' => $data['gender'],
-            'station_id' => $data['station_id'],
-            'tmt_bekerja' => $data['tmt_bekerja'] ?? null,
-            'schedule_type' => $scheduleType,
-        ];
+        if ($request->boolean('remove_avatar') && ! $request->hasFile('avatar')) {
+            if ($user->avatar_path && Storage::disk('public')->exists($user->avatar_path)) {
+                Storage::disk('public')->delete($user->avatar_path);
+            }
+            $updatePayload['avatar_path'] = null;
+        }
 
-        if ($scheduleType === User::SCHEDULE_NORMAL) {
-            $updatePayload['normal_work_days'] = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri'];
-            $updatePayload['normal_check_in'] = '07:00:00';
-            $updatePayload['normal_check_out'] = '16:00:00';
-            $updatePayload['roster_start_date'] = null;
-        } else {
-            $updatePayload['normal_work_days'] = null;
-            $updatePayload['normal_check_in'] = null;
-            $updatePayload['normal_check_out'] = null;
-            $updatePayload['roster_start_date'] = $this->scheduleService->resolveRosterAnchorDate(
-                (string) $data['current_shift_choice']
-            );
+        if ($request->hasFile('avatar')) {
+            if ($user->avatar_path && Storage::disk('public')->exists($user->avatar_path)) {
+                Storage::disk('public')->delete($user->avatar_path);
+            }
+            $updatePayload['avatar_path'] = $request->file('avatar')->store('avatars', 'public');
         }
 
         if (! empty($data['password'])) {
             $updatePayload['password'] = Hash::make($data['password']);
         }
 
+        if ($updatePayload === []) {
+            return redirect()->route('profile.edit')->with(
+                'info',
+                'Tidak ada perubahan pada foto profil atau kata sandi. Data kepegawaian & jadwal hanya dapat diubah oleh Admin.'
+            );
+        }
+
         $user->update($updatePayload);
 
-        return redirect()->route('profile.edit')->with('success', 'Profil, jadwal kerja & kelengkapan data kepegawaian berhasil diperbarui.');
+        return redirect()->route('profile.edit')->with(
+            'success',
+            'Pengaturan foto profil / kata sandi berhasil diperbarui.'
+        );
+    }
+
+    public function avatar(User $user): BinaryFileResponse
+    {
+        if (empty($user->avatar_path) || ! Storage::disk('public')->exists($user->avatar_path)) {
+            abort(404, 'Foto profil tidak ditemukan.');
+        }
+
+        return response()->file(
+            Storage::disk('public')->path($user->avatar_path),
+            ['Cache-Control' => 'private, max-age=3600']
+        );
     }
 }
