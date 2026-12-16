@@ -66,40 +66,51 @@ class ProfileController extends Controller
         /** @var User $user */
         $user = Auth::user();
         $data = $request->validated();
+        $section = $data['update_section'] ?? null;
 
         $updatePayload = [];
+        $handleAvatar = $section === null || $section === 'avatar';
+        $handlePassword = $section === null || $section === 'password';
 
-        if ($request->boolean('remove_avatar') && ! $request->hasFile('avatar')) {
-            if ($user->avatar_path && Storage::disk('public')->exists($user->avatar_path)) {
-                Storage::disk('public')->delete($user->avatar_path);
+        if ($handleAvatar) {
+            if ($request->boolean('remove_avatar') && ! $request->hasFile('avatar')) {
+                if ($user->avatar_path && Storage::disk('public')->exists($user->avatar_path)) {
+                    Storage::disk('public')->delete($user->avatar_path);
+                }
+                $updatePayload['avatar_path'] = null;
             }
-            $updatePayload['avatar_path'] = null;
+
+            if ($request->hasFile('avatar')) {
+                if ($user->avatar_path && Storage::disk('public')->exists($user->avatar_path)) {
+                    Storage::disk('public')->delete($user->avatar_path);
+                }
+                $updatePayload['avatar_path'] = $request->file('avatar')->store('avatars', 'public');
+            }
         }
 
-        if ($request->hasFile('avatar')) {
-            if ($user->avatar_path && Storage::disk('public')->exists($user->avatar_path)) {
-                Storage::disk('public')->delete($user->avatar_path);
-            }
-            $updatePayload['avatar_path'] = $request->file('avatar')->store('avatars', 'public');
-        }
-
-        if (! empty($data['password'])) {
+        if ($handlePassword && ! empty($data['password'])) {
             $updatePayload['password'] = Hash::make($data['password']);
         }
 
         if ($updatePayload === []) {
-            return redirect()->route('profile.edit')->with(
-                'info',
-                'Tidak ada perubahan pada foto profil atau kata sandi. Data kepegawaian & jadwal hanya dapat diubah oleh Admin.'
-            );
+            $emptyMessage = $section === 'avatar'
+                ? 'Pilih foto avatar baru atau centang hapus foto terlebih dahulu sebelum menyimpan.'
+                : 'Tidak ada perubahan pada foto profil atau kata sandi. Data kepegawaian & jadwal hanya dapat diubah oleh Admin.';
+
+            return redirect()->route('profile.edit')->with('info', $emptyMessage);
         }
 
         $user->update($updatePayload);
 
-        return redirect()->route('profile.edit')->with(
-            'success',
-            'Pengaturan foto profil / kata sandi berhasil diperbarui.'
-        );
+        $successMessage = match ($section) {
+            'avatar' => array_key_exists('avatar_path', $updatePayload) && $updatePayload['avatar_path'] === null
+                ? 'Foto profil (avatar) berhasil dihapus.'
+                : 'Foto profil (avatar) berhasil disimpan.',
+            'password' => 'Kata sandi baru berhasil diperbarui.',
+            default => 'Pengaturan foto profil / kata sandi berhasil diperbarui.',
+        };
+
+        return redirect()->route('profile.edit')->with('success', $successMessage);
     }
 
     public function avatar(User $user): BinaryFileResponse

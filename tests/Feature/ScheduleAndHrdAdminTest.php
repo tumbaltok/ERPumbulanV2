@@ -684,16 +684,20 @@ class ScheduleAndHrdAdminTest extends TestCase
             $profileResponse->assertSee('https://wa.me/6281234567890', false);
             $profileResponse->assertSee('Data Identitas Kepegawaian');
             $profileResponse->assertSee('Foto Profil (Avatar)');
+            $profileResponse->assertSee('Simpan Profil Saya');
+            $profileResponse->assertSee('Simpan Kata Sandi Baru');
 
-            // Manipulasi payload PUT /profile tidak boleh mengubah nama, NIP, jabatan, gender, stasiun, atau jadwal (baik user maupun HRD)
+            // Simpan form avatar secara terpisah (tidak mengubah kata sandi maupun field terkunci)
             $originalName = $actor->name;
             $originalJob = $actor->job_title;
             $originalStation = $actor->station_id;
             $originalSchedule = $actor->schedule_type;
+            $originalPassword = $actor->password;
 
             $avatarFile = UploadedFile::fake()->image('avatar-baru.png', 200, 200);
 
             $this->actingAs($actor)->put(route('profile.update'), [
+                'update_section' => 'avatar',
                 'name' => 'Nama Bajakan',
                 'nip' => 'HACK-999',
                 'job_title' => 'GENERAL MANAGER',
@@ -701,16 +705,15 @@ class ScheduleAndHrdAdminTest extends TestCase
                 'station_id' => $otherStation->id,
                 'schedule_type' => User::SCHEDULE_ROSTER,
                 'avatar' => $avatarFile,
-                'password' => 'SandiBaru123!',
-                'password_confirmation' => 'SandiBaru123!',
-            ])->assertRedirect(route('profile.edit'));
+            ])->assertRedirect(route('profile.edit'))
+                ->assertSessionHas('success');
 
             $fresh = $actor->fresh();
             $this->assertSame($originalName, $fresh->name);
             $this->assertSame($originalJob, $fresh->job_title);
             $this->assertSame($originalStation, $fresh->station_id);
             $this->assertSame($originalSchedule, $fresh->schedule_type);
-            $this->assertTrue(Hash::check('SandiBaru123!', $fresh->password));
+            $this->assertSame($originalPassword, $fresh->password);
 
             // Avatar tersimpan, dapat diakses via route avatar, dan tampil pada header
             $this->assertNotNull($fresh->avatar_path);
@@ -721,13 +724,32 @@ class ScheduleAndHrdAdminTest extends TestCase
                 ->assertOk()
                 ->assertSee(route('avatar.show', $fresh), false);
 
-            // Hapus avatar mengembalikan ke fallback inisial & menghapus file fisik
-            $oldPath = $fresh->avatar_path;
+            // Simpan kata sandi secara terpisah (avatar tetap aman, wajib isi kata sandi)
             $this->actingAs($fresh)->put(route('profile.update'), [
+                'update_section' => 'password',
+                'password' => '',
+                'password_confirmation' => '',
+            ])->assertSessionHasErrors('password');
+
+            $this->actingAs($fresh)->put(route('profile.update'), [
+                'update_section' => 'password',
+                'password' => 'SandiBaru123!',
+                'password_confirmation' => 'SandiBaru123!',
+            ])->assertRedirect(route('profile.edit'))
+                ->assertSessionHas('success');
+
+            $afterPwd = $fresh->fresh();
+            $this->assertTrue(Hash::check('SandiBaru123!', $afterPwd->password));
+            $this->assertSame($fresh->avatar_path, $afterPwd->avatar_path);
+
+            // Hapus avatar mengembalikan ke fallback inisial & menghapus file fisik
+            $oldPath = $afterPwd->avatar_path;
+            $this->actingAs($afterPwd)->put(route('profile.update'), [
+                'update_section' => 'avatar',
                 'remove_avatar' => '1',
             ])->assertRedirect(route('profile.edit'));
 
-            $this->assertNull($fresh->fresh()->avatar_path);
+            $this->assertNull($afterPwd->fresh()->avatar_path);
             Storage::disk('public')->assertMissing($oldPath);
         }
 

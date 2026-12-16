@@ -19,10 +19,7 @@
             </div>
         </div>
 
-        <form action="{{ route('profile.update') }}" method="POST" enctype="multipart/form-data" class="p-6 space-y-6">
-            @csrf
-            @method('PUT')
-
+        <div class="p-6 space-y-6">
             {{-- Ringkasan Kuota & Hak Akses --}}
             <div class="grid grid-cols-1 sm:grid-cols-3 gap-4 p-4 rounded-2xl bg-slate-50 dark:bg-slate-900/50 border border-slate-200/80 dark:border-slate-700/80 text-center">
                 <div>
@@ -43,7 +40,12 @@
             </div>
 
             {{-- Seksi Foto Profil / Avatar (Dapat Diubah User & HRD) --}}
-            <div class="p-6 sm:p-7 rounded-2xl bg-gradient-to-b from-sky-50/80 via-white to-slate-50/70 dark:from-sky-950/30 dark:via-slate-800/80 dark:to-slate-900/50 border border-sky-200/80 dark:border-sky-800/60 flex flex-col items-center text-center space-y-4">
+            <form action="{{ route('profile.update') }}" method="POST" enctype="multipart/form-data"
+                  class="p-6 sm:p-7 rounded-2xl bg-gradient-to-b from-sky-50/80 via-white to-slate-50/70 dark:from-sky-950/30 dark:via-slate-800/80 dark:to-slate-900/50 border border-sky-200/80 dark:border-sky-800/60 flex flex-col items-center text-center space-y-4">
+                @csrf
+                @method('PUT')
+                <input type="hidden" name="update_section" value="avatar">
+
                 <div class="space-y-1">
                     <span class="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-sky-100/80 dark:bg-sky-900/50 text-sky-700 dark:text-sky-300 text-[11px] font-extrabold uppercase tracking-wider">
                         <i class="fa-solid fa-camera"></i>
@@ -63,25 +65,32 @@
                     </span>
                 </label>
 
-                <div class="flex flex-col items-center gap-2">
-                    <label for="avatarInput"
-                           class="inline-flex items-center gap-2 px-5 py-2.5 rounded-xl bg-gradient-to-r from-sky-600 to-cyan-600 hover:from-sky-700 hover:to-cyan-700 text-white text-xs font-bold shadow-md shadow-sky-600/20 transition cursor-pointer">
-                        <i class="fa-solid fa-upload"></i>
-                        <span>Pilih Foto Avatar</span>
-                    </label>
+                <div class="flex flex-col items-center gap-2.5">
+                    <div class="flex flex-wrap items-center justify-center gap-2.5">
+                        <label for="avatarInput"
+                               class="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-white dark:bg-slate-800 border border-sky-300 dark:border-sky-700 hover:bg-sky-50 dark:hover:bg-slate-700 text-sky-700 dark:text-sky-300 text-xs font-bold shadow-xs transition cursor-pointer">
+                            <i class="fa-solid fa-image"></i>
+                            <span>Pilih Foto Avatar</span>
+                        </label>
+                        <button type="submit"
+                                class="inline-flex items-center gap-2 px-5 py-2.5 rounded-xl bg-gradient-to-r from-sky-600 to-cyan-600 hover:from-sky-700 hover:to-cyan-700 text-white text-xs font-bold shadow-md shadow-sky-600/20 transition cursor-pointer">
+                            <i class="fa-solid fa-floppy-disk"></i>
+                            <span>Simpan Profil Saya</span>
+                        </button>
+                    </div>
                     <input type="file" name="avatar" id="avatarInput" accept="image/png,image/jpeg,image/webp" class="hidden" onchange="previewProfileAvatar(this)">
                     <span id="avatarFileName" class="text-[11px] text-slate-500 dark:text-slate-400 font-medium">
                         Format: JPG, PNG, WEBP &bull; Maks. 2 MB
                     </span>
 
                     @if ($user->avatar_path)
-                        <label class="inline-flex items-center gap-2 text-xs font-semibold text-rose-600 dark:text-rose-400 cursor-pointer pt-1">
+                        <label class="inline-flex items-center gap-2 text-xs font-semibold text-rose-600 dark:text-rose-400 cursor-pointer pt-0.5">
                             <input type="checkbox" name="remove_avatar" value="1" class="rounded border-rose-300 text-rose-600 focus:ring-rose-500">
                             <span>Hapus foto avatar saat ini (kembalikan ke inisial)</span>
                         </label>
                     @endif
                 </div>
-            </div>
+            </form>
 
             {{-- Info Penguncian Data & Link WhatsApp Admin --}}
             <div class="p-4 rounded-2xl bg-amber-50/90 dark:bg-amber-950/30 border border-amber-200 dark:border-amber-800/70 flex items-start gap-3">
@@ -254,27 +263,43 @@
                 @endif
             </div>
 
-            {{-- Ubah Kata Sandi (Diizinkan) --}}
-            <div class="grid grid-cols-1 md:grid-cols-2 gap-4 pt-2 border-t border-slate-100 dark:border-slate-700">
-                <div>
-                    <label class="block text-xs font-bold text-slate-700 dark:text-slate-200 uppercase mb-1.5">Kata Sandi Baru (Opsional)</label>
-                    <input type="password" name="password" placeholder="Kosongkan jika tidak mengubah sandi"
-                        class="w-full px-3.5 py-2.5 bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded-xl text-sm">
-                </div>
-                <div>
-                    <label class="block text-xs font-bold text-slate-700 dark:text-slate-200 uppercase mb-1.5">Konfirmasi Kata Sandi Baru</label>
-                    <input type="password" name="password_confirmation" placeholder="Ulangi kata sandi baru"
-                        class="w-full px-3.5 py-2.5 bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded-xl text-sm">
-                </div>
-            </div>
+            {{-- Ubah Kata Sandi Baru (Form Terpisah di Bawah) --}}
+            <form action="{{ route('profile.update') }}" method="POST" class="pt-4 border-t border-slate-100 dark:border-slate-700 space-y-4">
+                @csrf
+                @method('PUT')
+                <input type="hidden" name="update_section" value="password">
 
-            <div class="flex justify-end">
-                <button type="submit"
-                    class="px-6 py-3 rounded-2xl bg-gradient-to-r from-sky-600 to-cyan-600 hover:from-sky-700 hover:to-cyan-700 text-white font-bold text-xs sm:text-sm shadow-md cursor-pointer">
-                    <i class="fa-solid fa-floppy-disk mr-1.5"></i> Simpan Avatar &amp; Kata Sandi
-                </button>
-            </div>
-        </form>
+                <div>
+                    <span class="text-xs font-bold text-slate-700 dark:text-slate-200 uppercase tracking-wider flex items-center gap-1.5">
+                        <i class="fa-solid fa-key text-sky-600"></i>
+                        <span>Keamanan Akun — Ubah Kata Sandi</span>
+                    </span>
+                    <p class="text-[11px] text-slate-500 dark:text-slate-400 mt-0.5">
+                        Gunakan minimal 8 karakter untuk memperbarui kata sandi akun Anda.
+                    </p>
+                </div>
+
+                <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+                    <div>
+                        <label class="block text-xs font-bold text-slate-700 dark:text-slate-200 uppercase mb-1.5">Kata Sandi Baru</label>
+                        <input type="password" name="password" required minlength="8" placeholder="Minimal 8 karakter"
+                            class="w-full px-3.5 py-2.5 bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded-xl text-sm">
+                    </div>
+                    <div>
+                        <label class="block text-xs font-bold text-slate-700 dark:text-slate-200 uppercase mb-1.5">Konfirmasi Kata Sandi Baru</label>
+                        <input type="password" name="password_confirmation" required minlength="8" placeholder="Ulangi kata sandi baru"
+                            class="w-full px-3.5 py-2.5 bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded-xl text-sm">
+                    </div>
+                </div>
+
+                <div class="flex justify-end">
+                    <button type="submit"
+                        class="px-6 py-3 rounded-2xl bg-gradient-to-r from-sky-600 to-cyan-600 hover:from-sky-700 hover:to-cyan-700 text-white font-bold text-xs sm:text-sm shadow-md cursor-pointer">
+                        <i class="fa-solid fa-key mr-1.5"></i> Simpan Kata Sandi Baru
+                    </button>
+                </div>
+            </form>
+        </div>
     </div>
 </div>
 @push('scripts')
