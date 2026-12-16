@@ -613,7 +613,7 @@ class ScheduleAndHrdAdminTest extends TestCase
             'schedule_type' => User::SCHEDULE_NORMAL,
             'password' => 'Password123!',
             'password_confirmation' => 'Password123!',
-        ])->assertRedirect(route('login'));
+        ])->assertRedirect(route('verification.notice'));
 
         $andi = User::where('email', 'andi.malang@umbulan.local')->firstOrFail();
         $this->assertSame($branch->id, $andi->station_id);

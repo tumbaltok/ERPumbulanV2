@@ -40,7 +40,7 @@ class MasterMigrationDataTest extends TestCase
             'schedule_type' => 'normal',
             'password' => 'Password123',
             'password_confirmation' => 'Password123',
-        ])->assertRedirect(route('login'));
+        ])->assertRedirect(route('verification.notice'));
 
         $registered = User::where('email', 'produksi@umbulan.local')->firstOrFail();
         $this->assertSame(Role::SLUG_KARYAWAN, $registered->role->slug);

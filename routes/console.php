@@ -12,7 +12,7 @@ Artisan::command('inspire', function () {
     $this->comment(Inspiring::quote());
 })->purpose('Display an inspiring quote');
 
-Artisan::command('user:make-hrd {email}', function (string $email) {
+Artisan::command('user:make-hrd {email} {--verify : Tandai email pengguna sekaligus terverifikasi}', function (string $email) {
     $normalized = strtolower(trim($email));
     $user = User::where('email', $normalized)->first();
 
@@ -29,8 +29,14 @@ Artisan::command('user:make-hrd {email}', function (string $email) {
         return 1;
     }
 
-    $user->update(['role_id' => $hrdRole->id, 'is_active' => true]);
-    $this->info("Akun {$user->name} ({$user->email}) berhasil ditetapkan sebagai Staff HRD.");
+    $attributes = ['role_id' => $hrdRole->id, 'is_active' => true];
+    if ($this->option('verify') && ! $user->hasVerifiedEmail()) {
+        $attributes['email_verified_at'] = now();
+    }
+
+    $user->update($attributes);
+    $verifiedNote = $user->hasVerifiedEmail() ? ' (email terverifikasi)' : ' (belum verifikasi email)';
+    $this->info("Akun {$user->name} ({$user->email}) berhasil ditetapkan sebagai Staff HRD{$verifiedNote}.");
 
     return 0;
 })->purpose('Tetapkan role Staff HRD pada pengguna terdaftar berdasarkan email');

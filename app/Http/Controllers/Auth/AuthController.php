@@ -9,6 +9,8 @@ use App\Models\Role;
 use App\Models\Station;
 use App\Models\User;
 use App\Services\ScheduleService;
+use Illuminate\Auth\Events\Registered;
+use Illuminate\Auth\Events\Verified;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
@@ -53,6 +55,15 @@ class AuthController extends Controller
             RateLimiter::clear($throttleKey);
             $request->session()->regenerate();
 
+            /** @var User|null $authenticatedUser */
+            $authenticatedUser = Auth::user();
+            if ($authenticatedUser && ! $authenticatedUser->hasVerifiedEmail()) {
+                return redirect()->route('verification.notice')->with(
+                    'error',
+                    'Email akun Anda belum diverifikasi. Silakan cek kotak masuk email atau kirim ulang tautan verifikasi.'
+                );
+            }
+
             return redirect()->intended(route('dashboard'));
         }
 
@@ -93,7 +104,8 @@ class AuthController extends Controller
             );
         }
 
-        DB::transaction(function () use (
+        /** @var User $user */
+        $user = DB::transaction(function () use (
             $validated,
             $karyawanRole,
             $scheduleType,
@@ -101,12 +113,12 @@ class AuthController extends Controller
             $normalCheckIn,
             $normalCheckOut,
             $rosterStartDate
-        ): void {
-            User::create([
+        ): User {
+            return User::create([
                 'nip' => ! empty($validated['nip']) ? $validated['nip'] : null,
                 'name' => $validated['name'],
                 'email' => strtolower(trim((string) $validated['email'])),
-                'email_verified_at' => now(),
+                'email_verified_at' => null,
                 'password' => Hash::make($validated['password']),
                 'job_title' => $validated['job_title'],
                 'gender' => $validated['gender'],
@@ -126,10 +138,88 @@ class AuthController extends Controller
             ]);
         });
 
+        $mailWarning = null;
+        try {
+            event(new Registered($user));
+        } catch (\Throwable $e) {
+            report($e);
+            $mailWarning = 'Akun berhasil dibuat, namun email verifikasi gagal dikirim. Silakan cek pengaturan SMTP atau tekan tombol kirim ulang di halaman ini.';
+        }
+
+        Auth::login($user);
+        $request->session()->regenerate();
+
+        $redirect = redirect()->route('verification.notice');
+        if ($mailWarning !== null) {
+            return $redirect->with('error', $mailWarning);
+        }
+
+        return $redirect->with('status', 'verification-link-sent');
+    }
+
+    public function showVerificationNotice(Request $request): View|RedirectResponse
+    {
+        if ($request->user()?->hasVerifiedEmail()) {
+            return redirect()->route('dashboard');
+        }
+
+        return view('auth.verify-email');
+    }
+
+    public function verifyEmail(Request $request, string $id, string $hash): RedirectResponse
+    {
+        /** @var User $user */
+        $user = User::query()->findOrFail($id);
+
+        if (! hash_equals((string) $hash, sha1($user->getEmailForVerification()))) {
+            abort(403, 'Tautan verifikasi email tidak valid.');
+        }
+
+        if (Auth::check() && (int) Auth::id() !== (int) $user->id) {
+            abort(403, 'Anda sedang masuk menggunakan akun lain. Silakan keluar terlebih dahulu.');
+        }
+
+        if (! $user->hasVerifiedEmail() && $user->markEmailAsVerified()) {
+            event(new Verified($user));
+        }
+
+        if (Auth::check() && (int) Auth::id() === (int) $user->id) {
+            return redirect()->route('dashboard')->with(
+                'success',
+                'Alamat email Anda berhasil diverifikasi. Selamat datang di Portal ERP PT META Adhya Tirta Umbulan!'
+            );
+        }
+
         return redirect()->route('login')->with(
             'success',
-            'Akun kepegawaian berhasil didaftarkan sebagai Karyawan dengan kuota cuti tahunan default 12 hari. Silakan masuk.'
+            'Alamat email berhasil diverifikasi! Silakan masuk menggunakan email dan kata sandi Anda.'
         );
+    }
+
+    public function resendVerificationEmail(Request $request): RedirectResponse
+    {
+        $user = $request->user();
+
+        if (! $user) {
+            return redirect()->route('login');
+        }
+
+        if ($user->hasVerifiedEmail()) {
+            return redirect()->route('dashboard');
+        }
+
+        try {
+            $user->sendEmailVerificationNotification();
+        } catch (\Throwable $e) {
+            report($e);
+
+            return back()->with(
+                'error',
+                'Gagal mengirim ulang email verifikasi. Pastikan konfigurasi server email (SMTP) aktif dan coba beberapa saat lagi.'
+            );
+        }
+
+        return back()->with('status', 'verification-link-sent');
     }
 
     public function logout(Request $request): RedirectResponse

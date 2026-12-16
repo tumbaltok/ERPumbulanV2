@@ -7,7 +7,10 @@ use App\Models\Role;
 use App\Models\Station;
 use App\Models\User;
 use Database\Seeders\MasterDataSeeder;
+use Illuminate\Auth\Notifications\VerifyEmail;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\Notification;
+use Illuminate\Support\Facades\URL;
 use Tests\TestCase;
 
 class AuthTest extends TestCase
@@ -73,9 +76,10 @@ class AuthTest extends TestCase
             'password_confirmation' => 'Password123',
         ]);
 
-        $response->assertRedirect(route('login'));
+        $response->assertRedirect(route('verification.notice'));
 
         $user = User::where('email', 'andi@umbulan.local')->firstOrFail();
+        $this->assertFalse($user->hasVerifiedEmail());
         $this->assertSame('OPERATOR (Umbulan)', $user->job_title);
         $this->assertSame($karyawanRole->id, $user->role_id);
         $this->assertSame(0, $user->sisa_cuti_tahun_lalu);
@@ -84,6 +88,29 @@ class AuthTest extends TestCase
         $this->assertSame(User::SCHEDULE_ROSTER, $user->schedule_type);
         $this->assertNotNull($user->roster_start_date);
 
+        // Sebelum email diverifikasi, dashboard & modul lain memblokir akses ke /email/verify
+        $this->get(route('dashboard'))->assertRedirect(route('verification.notice'));
+        $this->get(route('cuti.index'))->assertRedirect(route('verification.notice'));
+
+        // Setelah logout dan login ulang sebelum verifikasi, tetap diarahkan ke halaman verifikasi
+        $this->post(route('logout'))->assertRedirect(route('login'));
+        $this->post(route('login.post'), [
+            'email' => 'andi@umbulan.local',
+            'password' => 'Password123',
+        ])->assertRedirect(route('verification.notice'));
+
+        // Klik tautan verifikasi resmi -> langsung verifikasi & arahkan ke dashboard
+        $verificationUrl = URL::temporarySignedRoute(
+            'verification.verify',
+            now()->addMinutes(60),
+            ['id' => $user->id, 'hash' => sha1($user->getEmailForVerification())]
+        );
+
+        $this->get($verificationUrl)->assertRedirect(route('dashboard'));
+        $this->assertTrue($user->fresh()->hasVerifiedEmail());
+
+        // Login ulang setelah terverifikasi -> langsung masuk dashboard
+        $this->post(route('logout'))->assertRedirect(route('login'));
         $this->post(route('login.post'), [
             'email' => 'andi@umbulan.local',
             'password' => 'Password123',
@@ -144,5 +171,99 @@ class AuthTest extends TestCase
             ->assertDontSee('Akun Demo Pengujian')
             ->assertDontSee('yoga@umbulan.local')
             ->assertDontSee('fillDemoLogin');
+    }
+
+    public function test_registration_sends_custom_verification_email_and_supports_resend_and_cross_device_verify(): void
+    {
+        Notification::fake();
+
+        $station = Station::firstOrFail();
+
+        $this->post(route('register.post'), [
+            'name' => 'Siti Verifikasi',
+            'email' => 'siti.verify@umbulan.local',
+            'job_title' => 'OPERATOR (Umbulan)',
+            'gender' => 'Perempuan',
+            'station_id' => $station->id,
+            'schedule_type' => User::SCHEDULE_NORMAL,
+            'password' => 'Password123!',
+            'password_confirmation' => 'Password123!',
+        ])->assertRedirect(route('verification.notice'));
+
+        $user = User::where('email', 'siti.verify@umbulan.local')->firstOrFail();
+        $this->assertFalse($user->hasVerifiedEmail());
+
+        Notification::assertSentTo($user, VerifyEmail::class, function (VerifyEmail $notification) use ($user) {
+            $mailMessage = $notification->toMail($user);
+            $renderedHtml = (string) $mailMessage->render();
+
+            $this->assertStringContainsString('PT. META ADHYA TIRTA UMBULAN', $renderedHtml);
+            $this->assertStringContainsString('Verifikasi Alamat Email', $renderedHtml);
+            $this->assertStringContainsString($user->name, $renderedHtml);
+
+            return true;
+        });
+
+        // Halaman notice menampilkan email user & fitur kirim ulang berfungsi
+        $this->get(route('verification.notice'))
+            ->assertOk()
+            ->assertSee('siti.verify@umbulan.local')
+            ->assertSee('Kirim Ulang Email Verifikasi');
+
+        $this->post(route('verification.send'))
+            ->assertSessionHas('status', 'verification-link-sent');
+
+        Notification::assertSentToTimes($user, VerifyEmail::class, 2);
+
+        // Tautan yang dimodifikasi atau salah hash harus ditolak 403
+        $validUrl = URL::temporarySignedRoute(
+            'verification.verify',
+            now()->addMinutes(60),
+            ['id' => $user->id, 'hash' => sha1($user->getEmailForVerification())]
+        );
+        $this->get($validUrl.'tampered')->assertForbidden();
+
+        $wrongHashUrl = URL::temporarySignedRoute(
+            'verification.verify',
+            now()->addMinutes(60),
+            ['id' => $user->id, 'hash' => sha1('other@umbulan.local')]
+        );
+        $this->get($wrongHashUrl)->assertForbidden();
+        $this->assertFalse($user->fresh()->hasVerifiedEmail());
+
+        // Jika dibuka saat sedang login dengan user lain -> ditolak 403
+        $otherUser = User::where('email', 'yoga@umbulan.local')->firstOrFail();
+        $this->actingAs($otherUser)->get($validUrl)->assertForbidden();
+        $this->assertFalse($user->fresh()->hasVerifiedEmail());
+
+        // Jika dibuka dari browser/perangkat lain (guest / tanpa sesi login) -> verifikasi sukses & arahkan ke login
+        $this->post(route('logout'))->assertRedirect(route('login'));
+        $this->get($validUrl)
+            ->assertRedirect(route('login'))
+            ->assertSessionHas('success');
+
+        $this->assertTrue($user->fresh()->hasVerifiedEmail());
+    }
+
+    public function test_make_hrd_command_supports_verify_flag(): void
+    {
+        $station = Station::firstOrFail();
+        $karyawanRole = Role::where('slug', Role::SLUG_KARYAWAN)->firstOrFail();
+
+        $user = User::factory()->unverified()->create([
+            'role_id' => $karyawanRole->id,
+            'station_id' => $station->id,
+        ]);
+
+        $this->assertFalse($user->hasVerifiedEmail());
+
+        $this->artisan('user:make-hrd', [
+            'email' => $user->email,
+            '--verify' => true,
+        ])->assertExitCode(0);
+
+        $fresh = $user->fresh('role');
+        $this->assertTrue($fresh->isHrd());
+        $this->assertTrue($fresh->hasVerifiedEmail());
     }
 }

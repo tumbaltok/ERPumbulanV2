@@ -31,10 +31,23 @@ Route::middleware(['guest', 'prevent-back-history'])->group(function () {
     Route::post('/register', [AuthController::class, 'register'])->name('register.post');
 });
 
-// Authenticated ERP Routes
-Route::middleware(['auth', 'prevent-back-history'])->group(function () {
-    Route::post('/logout', [AuthController::class, 'logout'])->name('logout');
+// Verifikasi Email (mendukung buka tautan dari perangkat/browser lain via URL bertanda tangan)
+Route::get('/email/verify/{id}/{hash}', [AuthController::class, 'verifyEmail'])
+    ->middleware(['signed', 'throttle:6,1'])
+    ->name('verification.verify');
 
+// Authenticated Routes (boleh diakses sebelum verifikasi email)
+Route::middleware(['auth', 'prevent-back-history'])->group(function () {
+    Route::get('/email/verify', [AuthController::class, 'showVerificationNotice'])->name('verification.notice');
+    Route::post('/email/verification-notification', [AuthController::class, 'resendVerificationEmail'])
+        ->middleware('throttle:6,1')
+        ->name('verification.send');
+
+    Route::post('/logout', [AuthController::class, 'logout'])->name('logout');
+});
+
+// Authenticated & Verified ERP Routes
+Route::middleware(['auth', 'verified', 'prevent-back-history'])->group(function () {
     Route::get('/dashboard', [DashboardController::class, 'index'])->name('dashboard');
     Route::get('/profile', [ProfileController::class, 'edit'])->name('profile.edit');
     Route::put('/profile', [ProfileController::class, 'update'])->name('profile.update');
