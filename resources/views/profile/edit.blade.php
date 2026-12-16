@@ -43,36 +43,39 @@
             </div>
 
             {{-- Seksi Foto Profil / Avatar (Dapat Diubah User & HRD) --}}
-            <div class="p-4 sm:p-5 rounded-2xl bg-sky-50/60 dark:bg-sky-950/20 border border-sky-200/80 dark:border-sky-800/60 flex flex-col sm:flex-row sm:items-center gap-5">
-                <div class="flex items-center gap-4 shrink-0">
-                    <x-user-avatar :user="$user" size="lg" id="avatarPreviewImg" fallback-id="avatarPreviewFallback" />
+            <div class="p-6 sm:p-7 rounded-2xl bg-gradient-to-b from-sky-50/80 via-white to-slate-50/70 dark:from-sky-950/30 dark:via-slate-800/80 dark:to-slate-900/50 border border-sky-200/80 dark:border-sky-800/60 flex flex-col items-center text-center space-y-4">
+                <div class="space-y-1">
+                    <span class="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-sky-100/80 dark:bg-sky-900/50 text-sky-700 dark:text-sky-300 text-[11px] font-extrabold uppercase tracking-wider">
+                        <i class="fa-solid fa-camera"></i>
+                        <span>Foto Profil (Avatar)</span>
+                    </span>
+                    <p class="text-[11px] sm:text-xs text-slate-500 dark:text-slate-400 max-w-md mx-auto">
+                        Foto ini dapat diubah kapan saja (termasuk untuk Staff HRD) dan akan tampil berbentuk bulat pada header aplikasi.
+                    </p>
                 </div>
 
-                <div class="flex-1 space-y-2.5">
-                    <div>
-                        <span class="text-xs font-extrabold text-sky-700 dark:text-sky-300 uppercase tracking-wider flex items-center gap-1.5">
-                            <i class="fa-solid fa-camera"></i>
-                            <span>Foto Profil (Avatar)</span>
-                        </span>
-                        <p class="text-[11px] text-slate-600 dark:text-slate-400 mt-0.5">
-                            Foto ini dapat diubah kapan saja (termasuk untuk Staff HRD) dan akan tampil berbentuk bulat pada header aplikasi. Format: JPG, PNG, WEBP (Maks. 2 MB).
-                        </p>
+                <label for="avatarInput" class="relative group cursor-pointer block" title="Klik untuk memilih foto profil">
+                    <div class="rounded-full p-1 bg-white dark:bg-slate-800 ring-4 ring-sky-100 dark:ring-sky-900/60 shadow-lg transition-transform group-hover:scale-[1.03]">
+                        <x-user-avatar :user="$user" size="xl" id="avatarPreviewImg" fallback-id="avatarPreviewFallback" />
                     </div>
+                    <span class="absolute bottom-0.5 right-0.5 w-8 h-8 rounded-full bg-sky-600 group-hover:bg-sky-700 text-white border-2 border-white dark:border-slate-800 shadow-md flex items-center justify-center text-xs transition-colors">
+                        <i class="fa-solid fa-pen"></i>
+                    </span>
+                </label>
 
-                    <div class="flex flex-wrap items-center gap-3">
-                        <label for="avatarInput"
-                               class="inline-flex items-center gap-2 px-4 py-2 rounded-xl bg-sky-600 hover:bg-sky-700 text-white text-xs font-bold shadow-xs transition cursor-pointer">
-                            <i class="fa-solid fa-upload"></i>
-                            <span>Pilih Foto Avatar</span>
-                        </label>
-                        <input type="file" name="avatar" id="avatarInput" accept="image/png,image/jpeg,image/webp" class="hidden" onchange="previewProfileAvatar(this)">
-                        <span id="avatarFileName" class="text-[11px] text-slate-500 dark:text-slate-400 font-medium">
-                            Belum ada file baru dipilih
-                        </span>
-                    </div>
+                <div class="flex flex-col items-center gap-2">
+                    <label for="avatarInput"
+                           class="inline-flex items-center gap-2 px-5 py-2.5 rounded-xl bg-gradient-to-r from-sky-600 to-cyan-600 hover:from-sky-700 hover:to-cyan-700 text-white text-xs font-bold shadow-md shadow-sky-600/20 transition cursor-pointer">
+                        <i class="fa-solid fa-upload"></i>
+                        <span>Pilih Foto Avatar</span>
+                    </label>
+                    <input type="file" name="avatar" id="avatarInput" accept="image/png,image/jpeg,image/webp" class="hidden" onchange="previewProfileAvatar(this)">
+                    <span id="avatarFileName" class="text-[11px] text-slate-500 dark:text-slate-400 font-medium">
+                        Format: JPG, PNG, WEBP &bull; Maks. 2 MB
+                    </span>
 
                     @if ($user->avatar_path)
-                        <label class="inline-flex items-center gap-2 text-xs font-semibold text-rose-600 dark:text-rose-400 cursor-pointer pt-0.5">
+                        <label class="inline-flex items-center gap-2 text-xs font-semibold text-rose-600 dark:text-rose-400 cursor-pointer pt-1">
                             <input type="checkbox" name="remove_avatar" value="1" class="rounded border-rose-300 text-rose-600 focus:ring-rose-500">
                             <span>Hapus foto avatar saat ini (kembalikan ke inisial)</span>
                         </label>
@@ -283,7 +286,7 @@
         const fallbackEl = document.getElementById('avatarPreviewFallback');
 
         if (!file) {
-            if (fileNameEl) fileNameEl.textContent = 'Belum ada file baru dipilih';
+            if (fileNameEl) fileNameEl.textContent = 'Format: JPG, PNG, WEBP • Maks. 2 MB';
             return;
         }
 

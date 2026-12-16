@@ -10,6 +10,7 @@
         'xs' => 'w-7 h-7 text-[10px]',
         'md' => 'w-10 h-10 text-xs',
         'lg' => 'w-20 h-20 text-xl',
+        'xl' => 'w-24 h-24 text-2xl',
         default => 'w-8 h-8 text-xs',
     };
     $avatarUrl = $user?->avatar_url;
