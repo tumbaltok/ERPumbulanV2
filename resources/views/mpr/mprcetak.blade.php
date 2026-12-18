@@ -166,7 +166,7 @@
     $usePdfPaths = !empty($isPdf);
     $logoFile = file_exists(public_path('images/logo.png')) ? 'images/logo.png' : 'images/iconfav.png';
     $logoSrc = $usePdfPaths ? public_path($logoFile) : asset($logoFile);
-    $requesterTitle = $mpr->user->job_title ?? ($mpr->user->role->role_name ?? 'Karyawan');
+    $requesterTitle = $mpr->user->display_job_title ?: ($mpr->user->role->role_name ?? 'Karyawan');
     $lines = preg_split('/\r\n|\r|\n/', trim((string) $mpr->keperluan_urgensi)) ?: [];
     $fillerHeight = max(0, 180 - ($mpr->details->count() * 40));
 @endphp

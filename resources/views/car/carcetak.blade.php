@@ -226,7 +226,7 @@
             <td class="info-label">Unit / Station</td>
             <td class="info-value">{{ $car->user->station->name ?? 'PT META Umbulan' }}</td>
             <td class="info-label">Title / Jabatan</td>
-            <td class="info-value">{{ $car->user->job_title ?? ($car->user->role->role_name ?? 'Karyawan') }}</td>
+            <td class="info-value">{{ $car->user->display_job_title ?: ($car->user->role->role_name ?? 'Karyawan') }}</td>
         </tr>
     </table>
 
@@ -295,7 +295,7 @@
                 <div style="font-size: 8.5px; margin-top: 2px; color: #64748b;">Pemohon</div>
                 <div class="signature-space"></div>
                 <div class="signer-name">{{ $car->user->name ?? '-' }}</div>
-                <div>{{ $car->user->job_title ?? 'Karyawan' }}</div>
+                <div>{{ $car->user->display_job_title ?: 'Karyawan' }}</div>
             </td>
             <td>
                 <div class="approval-title">Checked By</div>

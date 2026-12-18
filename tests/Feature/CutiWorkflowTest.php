@@ -4,9 +4,9 @@ namespace Tests\Feature;
 
 use App\Models\JenisCuti;
 use App\Models\PengajuanCuti;
+use App\Models\Station;
 use App\Models\SubCuti;
 use App\Models\User;
-use Database\Seeders\MasterDataSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\Storage;
@@ -16,18 +16,38 @@ class CutiWorkflowTest extends TestCase
 {
     use RefreshDatabase;
 
+    private User $yoga;
+    private User $hrd;
+
     protected function setUp(): void
     {
         parent::setUp();
-        $this->seed(MasterDataSeeder::class);
+
+        $stUmbulan = Station::where('kode_stasiun', 'UMBULAN')->firstOrFail();
+        $stSurabaya = Station::where('kode_stasiun', 'MO_SBY')->firstOrFail();
+
+        $this->yoga = User::factory()->create([
+            'nip' => 'EMP-2024001',
+            'name' => 'Yoga',
+            'job_title' => 'OPERATOR (Umbulan)',
+            'gender' => 'Laki-laki',
+            'station_id' => $stUmbulan->id,
+        ]);
+
+        $this->hrd = User::factory()->hrd()->create([
+            'nip' => 'HRD-2023001',
+            'name' => 'Siti Rahmawati',
+            'gender' => 'Perempuan',
+            'station_id' => $stSurabaya->id,
+        ]);
     }
 
     public function test_end_to_end_cuti_submission_print_upload_scan_and_hrd_approval_deducts_balance_safely(): void
     {
         Storage::fake('public');
 
-        $yoga = User::where('email', 'yoga@umbulan.local')->firstOrFail();
-        $hrd = User::where('email', 'hrd@umbulan.local')->firstOrFail();
+        $yoga = $this->yoga;
+        $hrd = $this->hrd;
         $jenisCutiTahunan = JenisCuti::where('kode_cuti', JenisCuti::KODE_CUTI_TAHUNAN)->firstOrFail();
 
         // Pastikan Cuti Tahunan tidak memiliki sub-cuti
@@ -37,7 +57,7 @@ class CutiWorkflowTest extends TestCase
         $this->assertSame(0, $yoga->sisa_cuti_tahun_lalu);
         $this->assertSame(12, $yoga->total_sisa_cuti);
 
-        // Langkah 1-3: Karyawan (Yoga) membuat pengajuan cuti tahunan tanpa sub-cuti & wajib alasan (Senin-Rabu = 3 hari kerja)
+        // Wajib memasukkan PIN keamanan 6 digit dan nomor telepon yang bisa dihubungi
         $this->actingAs($yoga)
             ->post(route('cuti.store'), [
                 'jenis_cuti_id' => $jenisCutiTahunan->id,
@@ -45,12 +65,29 @@ class CutiWorkflowTest extends TestCase
                 'tanggal_selesai' => '2026-12-23',
                 'tunjangan_cuti' => '1',
                 'alasan_cuti' => 'Acara keluarga di luar kota',
+                'no_telp' => '081234567890',
+                'security_pin' => '999999',
+                'submit_action' => PengajuanCuti::STATUS_MENUNGGU_UPLOAD_TTD,
+            ])
+            ->assertSessionHasErrors('security_pin');
+
+        // Langkah 1-3: Karyawan (Yoga) membuat pengajuan cuti tahunan dengan PIN valid & no_telp (Senin-Rabu = 3 hari kerja)
+        $this->actingAs($yoga)
+            ->post(route('cuti.store'), [
+                'jenis_cuti_id' => $jenisCutiTahunan->id,
+                'tanggal_mulai' => '2026-12-21',
+                'tanggal_selesai' => '2026-12-23',
+                'tunjangan_cuti' => '1',
+                'alasan_cuti' => 'Acara keluarga di luar kota',
+                'no_telp' => '081234567890',
+                'security_pin' => '123456',
                 'submit_action' => PengajuanCuti::STATUS_MENUNGGU_UPLOAD_TTD,
             ])
             ->assertRedirect();
 
         $pengajuan = PengajuanCuti::where('user_id', $yoga->id)->firstOrFail();
         $this->assertSame(3, $pengajuan->total_hari);
+        $this->assertSame('081234567890', $pengajuan->no_telp);
         $this->assertSame(PengajuanCuti::STATUS_MENUNGGU_UPLOAD_TTD, $pengajuan->status);
 
         $this->actingAs($yoga)
@@ -60,7 +97,7 @@ class CutiWorkflowTest extends TestCase
             ->assertSee('Upload Form &amp; Ajukan', false)
             ->assertDontSee('<i class="fa-solid fa-eye"></i> Detail', false);
 
-        // Langkah 4: Cetak Form HTML & PDF (cuticetak.blade.php)
+        // Langkah 4: Cetak Form HTML & PDF (cuticetak.blade.php) menampilkan Nomor yang bisa dihubungi (bukan Email)
         $this->actingAs($yoga)
             ->get(route('cuti.cetak', $pengajuan))
             ->assertOk()
@@ -70,6 +107,9 @@ class CutiWorkflowTest extends TestCase
             ->assertSee($yoga->job_title)
             ->assertSee('Stasiun Umbulan')
             ->assertSee('Acara keluarga di luar kota')
+            ->assertSee('Nomor yang bisa dihubungi')
+            ->assertSee('081234567890')
+            ->assertDontSee('Email yang bisa dihubungi')
             ->assertSee('Sisa Cuti Tahun Lalu')
             ->assertSee('Sisa Cuti Tahun Berjalan')
             ->assertSee('Outstanding')
@@ -81,10 +121,18 @@ class CutiWorkflowTest extends TestCase
         $pdfResponse->assertOk();
         $this->assertStringContainsString('application/pdf', (string) $pdfResponse->headers->get('content-type'));
 
-        // Langkah 5-6: Validasi format & Upload Scan bertanda tangan atasan lalu Ajukan ke HRD
+        // Langkah 5-6: Upload scan juga wajib PIN 6 digit & format valid
+        $this->actingAs($yoga)
+            ->post(route('cuti.upload-scan', $pengajuan), [
+                'scan_dokumen' => UploadedFile::fake()->create('form_cuti_ttd_atasan.pdf', 300, 'application/pdf'),
+                'security_pin' => '000000',
+            ])
+            ->assertSessionHasErrors('security_pin');
+
         $this->actingAs($yoga)
             ->post(route('cuti.upload-scan', $pengajuan), [
                 'scan_dokumen' => UploadedFile::fake()->create('invalid.txt', 50, 'text/plain'),
+                'security_pin' => '123456',
             ])
             ->assertSessionHasErrors('scan_dokumen');
 
@@ -92,6 +140,7 @@ class CutiWorkflowTest extends TestCase
         $this->actingAs($yoga)
             ->post(route('cuti.upload-scan', $pengajuan), [
                 'scan_dokumen' => $scanFile,
+                'security_pin' => '123456',
             ])
             ->assertRedirect(route('cuti.show', $pengajuan));
 
@@ -105,12 +154,23 @@ class CutiWorkflowTest extends TestCase
             ->get(route('hrd.cuti.show', $pengajuan))
             ->assertOk()
             ->assertSee('Yoga')
+            ->assertSee('081234567890')
             ->assertSee('Preview Hasil Scan Form Bertanda Tangan Atasan');
+
+        // HRD wajib memasukkan PIN keamanan 6 digit yang valid sebelum approve
+        $this->actingAs($hrd)
+            ->post(route('hrd.cuti.approve', $pengajuan), [
+                'verifikasi_ttd_atasan' => '1',
+                'catatan_hrd' => 'TTD atasan lengkap',
+                'security_pin' => '999999',
+            ])
+            ->assertSessionHasErrors('security_pin');
 
         // Wajib centang verifikasi TTD atasan
         $this->actingAs($hrd)
             ->post(route('hrd.cuti.approve', $pengajuan), [
                 'catatan_hrd' => 'TTD atasan lengkap',
+                'security_pin' => '123456',
             ])
             ->assertSessionHasErrors('verifikasi_ttd_atasan');
 
@@ -119,6 +179,7 @@ class CutiWorkflowTest extends TestCase
             ->post(route('hrd.cuti.approve', $pengajuan), [
                 'verifikasi_ttd_atasan' => '1',
                 'catatan_hrd' => 'TTD Supervisor Budi Santoso terverifikasi',
+                'security_pin' => '123456',
             ])
             ->assertRedirect(route('hrd.cuti.show', $pengajuan));
 
@@ -138,6 +199,7 @@ class CutiWorkflowTest extends TestCase
         $this->actingAs($hrd)
             ->post(route('hrd.cuti.approve', $pengajuan), [
                 'verifikasi_ttd_atasan' => '1',
+                'security_pin' => '123456',
             ])
             ->assertSessionHas('error');
 
@@ -163,8 +225,8 @@ class CutiWorkflowTest extends TestCase
     {
         Storage::fake('public');
 
-        $yoga = User::where('email', 'yoga@umbulan.local')->firstOrFail();
-        $hrd = User::where('email', 'hrd@umbulan.local')->firstOrFail();
+        $yoga = $this->yoga;
+        $hrd = $this->hrd;
         $jenisCutiTahunan = JenisCuti::where('kode_cuti', JenisCuti::KODE_CUTI_TAHUNAN)->firstOrFail();
 
         $this->actingAs($yoga)->post(route('cuti.store'), [
@@ -172,16 +234,28 @@ class CutiWorkflowTest extends TestCase
             'tanggal_mulai' => '2026-12-28',
             'tanggal_selesai' => '2026-12-29',
             'alasan_cuti' => 'Urusan keluarga',
+            'no_telp' => '081234567890',
+            'security_pin' => '123456',
         ]);
 
         $pengajuan = PengajuanCuti::where('user_id', $yoga->id)->firstOrFail();
 
         $this->actingAs($yoga)->post(route('cuti.upload-scan', $pengajuan), [
             'scan_dokumen' => UploadedFile::fake()->image('scan_buram.jpg'),
+            'security_pin' => '123456',
         ]);
+
+        // HRD wajib memasukkan PIN keamanan yang benar untuk reject pengajuan
+        $this->actingAs($hrd)->post(route('hrd.cuti.reject', $pengajuan), [
+            'catatan_penolakan' => 'Formulir belum ditandatangani oleh atasan langsung.',
+            'security_pin' => '000000',
+        ])->assertSessionHasErrors('security_pin');
+
+        $this->assertSame(PengajuanCuti::STATUS_MENUNGGU_APPROVAL_HRD, $pengajuan->fresh()->status);
 
         $this->actingAs($hrd)->post(route('hrd.cuti.reject', $pengajuan), [
             'catatan_penolakan' => 'Formulir belum ditandatangani oleh atasan langsung.',
+            'security_pin' => '123456',
         ])->assertRedirect(route('hrd.cuti.show', $pengajuan));
 
         $pengajuan->refresh();
@@ -205,8 +279,8 @@ class CutiWorkflowTest extends TestCase
     {
         Storage::fake('public');
 
-        $yoga = User::where('email', 'yoga@umbulan.local')->firstOrFail();
-        $hrd = User::where('email', 'hrd@umbulan.local')->firstOrFail();
+        $yoga = $this->yoga;
+        $hrd = $this->hrd;
         $jenisIjin = JenisCuti::where('kode_cuti', JenisCuti::KODE_IJIN)->firstOrFail();
         $subSakit = SubCuti::where('jenis_cuti_id', $jenisIjin->id)->where('nama_sub_cuti', 'Sakit')->firstOrFail();
 
@@ -217,6 +291,8 @@ class CutiWorkflowTest extends TestCase
             'tanggal_mulai' => '2026-12-18',
             'tanggal_selesai' => '2026-12-21',
             'alasan_cuti' => 'Demam tinggi dan istirahat dokter',
+            'no_telp' => '081234567890',
+            'security_pin' => '123456',
         ]);
 
         $pengajuan = PengajuanCuti::where('user_id', $yoga->id)->firstOrFail();
@@ -224,10 +300,12 @@ class CutiWorkflowTest extends TestCase
 
         $this->actingAs($yoga)->post(route('cuti.upload-scan', $pengajuan), [
             'scan_dokumen' => UploadedFile::fake()->create('ijin_sakit_ttd.pdf', 200, 'application/pdf'),
+            'security_pin' => '123456',
         ]);
 
         $this->actingAs($hrd)->post(route('hrd.cuti.approve', $pengajuan), [
             'verifikasi_ttd_atasan' => '1',
+            'security_pin' => '123456',
         ]);
 
         $pengajuan->refresh();
@@ -249,8 +327,8 @@ class CutiWorkflowTest extends TestCase
     {
         Storage::fake('public');
 
-        $yoga = User::where('email', 'yoga@umbulan.local')->firstOrFail();
-        $hrd = User::where('email', 'hrd@umbulan.local')->firstOrFail();
+        $yoga = $this->yoga;
+        $hrd = $this->hrd;
         $jenisCutiTahunan = JenisCuti::where('kode_cuti', JenisCuti::KODE_CUTI_TAHUNAN)->firstOrFail();
 
         $yoga->update([
@@ -266,6 +344,7 @@ class CutiWorkflowTest extends TestCase
             'tanggal_selesai' => '2026-12-25',
             'total_hari' => 5,
             'alasan_cuti' => 'Keperluan mendadak',
+            'no_telp' => '081234567890',
             'status' => PengajuanCuti::STATUS_MENUNGGU_APPROVAL_HRD,
             'scan_dokumen_path' => 'scan_cuti/dummy.pdf',
         ]);
@@ -273,6 +352,7 @@ class CutiWorkflowTest extends TestCase
         $this->actingAs($hrd)
             ->post(route('hrd.cuti.approve', $pengajuan), [
                 'verifikasi_ttd_atasan' => '1',
+                'security_pin' => '123456',
             ])
             ->assertSessionHas('error');
 
@@ -282,11 +362,11 @@ class CutiWorkflowTest extends TestCase
         $this->assertSame(2, $yoga->total_sisa_cuti);
     }
 
-    public function test_overlapping_leave_dates_and_idor_access_are_blocked(): void
+    public function test_overlapping_leave_dates_idor_access_and_pin_protected_delete_work(): void
     {
         Storage::fake('public');
 
-        $yoga = User::where('email', 'yoga@umbulan.local')->firstOrFail();
+        $yoga = $this->yoga;
         $otherUser = User::factory()->create();
         $jenisCutiTahunan = JenisCuti::where('kode_cuti', JenisCuti::KODE_CUTI_TAHUNAN)->firstOrFail();
 
@@ -295,6 +375,8 @@ class CutiWorkflowTest extends TestCase
             'tanggal_mulai' => '2026-12-21',
             'tanggal_selesai' => '2026-12-23',
             'alasan_cuti' => 'Cuti pertama',
+            'no_telp' => '081234567890',
+            'security_pin' => '123456',
         ])->assertRedirect();
 
         $pengajuan = PengajuanCuti::where('user_id', $yoga->id)->firstOrFail();
@@ -305,6 +387,8 @@ class CutiWorkflowTest extends TestCase
             'tanggal_mulai' => '2026-12-22',
             'tanggal_selesai' => '2026-12-24',
             'alasan_cuti' => 'Cuti bentrok',
+            'no_telp' => '081234567890',
+            'security_pin' => '123456',
         ])->assertSessionHasErrors('error');
 
         // IDOR: user lain tidak boleh mengakses cetak/upload milik Yoga
@@ -315,27 +399,45 @@ class CutiWorkflowTest extends TestCase
         $this->actingAs($otherUser)
             ->post(route('cuti.upload-scan', $pengajuan), [
                 'scan_dokumen' => UploadedFile::fake()->create('scan.pdf', 100, 'application/pdf'),
+                'security_pin' => '123456',
             ])
             ->assertForbidden();
+
+        // Membatalkan pengajuan cuti juga wajib PIN valid
+        $this->actingAs($yoga)
+            ->delete(route('cuti.destroy', $pengajuan), [
+                'security_pin' => '000000',
+            ])
+            ->assertSessionHasErrors('security_pin');
+        $this->assertNotNull(PengajuanCuti::find($pengajuan->id));
+
+        $this->actingAs($yoga)
+            ->delete(route('cuti.destroy', $pengajuan), [
+                'security_pin' => '123456',
+            ])
+            ->assertRedirect(route('cuti.index'));
+        $this->assertNull(PengajuanCuti::find($pengajuan->id));
     }
 
-    public function test_sub_cuti_is_only_allowed_for_imp_and_melahirkan_and_alasan_is_required(): void
+    public function test_sub_cuti_is_only_allowed_for_imp_and_melahirkan_and_alasan_plus_no_telp_are_required(): void
     {
-        $yoga = User::where('email', 'yoga@umbulan.local')->firstOrFail();
-        $hrdPerempuan = User::where('email', 'hrd@umbulan.local')->firstOrFail();
+        $yoga = $this->yoga;
+        $hrdPerempuan = $this->hrd;
         $jenisCutiTahunan = JenisCuti::where('kode_cuti', JenisCuti::KODE_CUTI_TAHUNAN)->firstOrFail();
         $jenisIjin = JenisCuti::where('kode_cuti', JenisCuti::KODE_IJIN)->firstOrFail();
         $jenisMelahirkan = JenisCuti::where('kode_cuti', JenisCuti::KODE_MELAHIRKAN)->firstOrFail();
         $subSakit = SubCuti::where('jenis_cuti_id', $jenisIjin->id)->firstOrFail();
         $subBersalin = SubCuti::where('jenis_cuti_id', $jenisMelahirkan->id)->firstOrFail();
 
-        // Cuti tahunan wajib alasan
+        // Cuti tahunan wajib alasan & no_telp
         $this->actingAs($yoga)->post(route('cuti.store'), [
             'jenis_cuti_id' => $jenisCutiTahunan->id,
             'tanggal_mulai' => '2026-12-21',
             'tanggal_selesai' => '2026-12-22',
             'alasan_cuti' => '',
-        ])->assertSessionHasErrors('alasan_cuti');
+            'no_telp' => '',
+            'security_pin' => '123456',
+        ])->assertSessionHasErrors(['alasan_cuti', 'no_telp']);
 
         // Cuti tahunan tidak boleh menyertakan sub_cuti_id
         $this->actingAs($yoga)->post(route('cuti.store'), [
@@ -344,6 +446,8 @@ class CutiWorkflowTest extends TestCase
             'tanggal_mulai' => '2026-12-21',
             'tanggal_selesai' => '2026-12-22',
             'alasan_cuti' => 'Keperluan keluarga',
+            'no_telp' => '081234567890',
+            'security_pin' => '123456',
         ])->assertSessionHasErrors('sub_cuti_id');
 
         // Ijin Meninggalkan Pekerjaan wajib memilih sub_cuti_id
@@ -352,6 +456,8 @@ class CutiWorkflowTest extends TestCase
             'tanggal_mulai' => '2026-12-21',
             'tanggal_selesai' => '2026-12-22',
             'alasan_cuti' => 'Sakit demam',
+            'no_telp' => '081234567890',
+            'security_pin' => '123456',
         ])->assertSessionHasErrors('sub_cuti_id');
 
         // Cuti Melahirkan wajib memilih sub_cuti_id dan berhasil bila valid (karyawan perempuan)
@@ -360,6 +466,8 @@ class CutiWorkflowTest extends TestCase
             'tanggal_mulai' => '2026-12-21',
             'tanggal_selesai' => '2026-12-25',
             'alasan_cuti' => 'Persiapan persalinan',
+            'no_telp' => '081299988877',
+            'security_pin' => '123456',
         ])->assertSessionHasErrors('sub_cuti_id');
 
         $this->actingAs($hrdPerempuan)->post(route('cuti.store'), [
@@ -368,13 +476,16 @@ class CutiWorkflowTest extends TestCase
             'tanggal_mulai' => '2026-12-21',
             'tanggal_selesai' => '2026-12-25',
             'alasan_cuti' => 'Persiapan persalinan',
+            'no_telp' => '081299988877',
+            'security_pin' => '123456',
         ])->assertRedirect();
 
         $pengajuanMelahirkan = PengajuanCuti::where('user_id', $hrdPerempuan->id)->firstOrFail();
         $this->actingAs($hrdPerempuan)
             ->get(route('cuti.cetak', $pengajuanMelahirkan))
             ->assertOk()
-            ->assertSee('Persiapan persalinan');
+            ->assertSee('Persiapan persalinan')
+            ->assertSee('081299988877');
     }
 
     public function test_female_haid_leave_is_limited_to_2_days_per_month_and_cannot_cross_month(): void
@@ -382,8 +493,8 @@ class CutiWorkflowTest extends TestCase
         Storage::fake('public');
 
         $karyawati = User::factory()->create(['gender' => 'Perempuan']);
-        $lakiLaki = User::where('email', 'yoga@umbulan.local')->firstOrFail();
-        $hrd = User::where('email', 'hrd@umbulan.local')->firstOrFail();
+        $lakiLaki = $this->yoga;
+        $hrd = $this->hrd;
         $jenisIjin = JenisCuti::where('kode_cuti', JenisCuti::KODE_IJIN)->firstOrFail();
         $subHaid = SubCuti::where('jenis_cuti_id', $jenisIjin->id)->where('nama_sub_cuti', 'Haid')->firstOrFail();
 
@@ -394,6 +505,8 @@ class CutiWorkflowTest extends TestCase
             'tanggal_mulai' => '2026-12-21',
             'tanggal_selesai' => '2026-12-21',
             'alasan_cuti' => 'Uji gender',
+            'no_telp' => '081234567890',
+            'security_pin' => '123456',
         ])->assertSessionHasErrors('sub_cuti_id');
 
         // Pengajuan > 2 hari dalam satu kali pengajuan ditolak (Senin-Rabu = 3 hari kerja)
@@ -403,15 +516,19 @@ class CutiWorkflowTest extends TestCase
             'tanggal_mulai' => '2026-12-21',
             'tanggal_selesai' => '2026-12-23',
             'alasan_cuti' => 'Haid 3 hari',
+            'no_telp' => '081234567890',
+            'security_pin' => '123456',
         ])->assertSessionHasErrors('error');
 
-        // Pengajuan lintas bulan (Kamis 31 Des 2026 s/d Jumat 1 Jan 2027 / atau 29 Jan s/d 2 Feb) ditolak
+        // Pengajuan lintas bulan (29 Jan s/d 1 Feb) ditolak
         $this->actingAs($karyawati)->post(route('cuti.store'), [
             'jenis_cuti_id' => $jenisIjin->id,
             'sub_cuti_id' => $subHaid->id,
             'tanggal_mulai' => '2027-01-29',
             'tanggal_selesai' => '2027-02-01',
             'alasan_cuti' => 'Lintas bulan',
+            'no_telp' => '081234567890',
+            'security_pin' => '123456',
         ])->assertSessionHasErrors('error');
 
         // Ambil 2 hari di Desember 2026 (21-22 Des = 2 hari kerja) -> berhasil
@@ -421,6 +538,8 @@ class CutiWorkflowTest extends TestCase
             'tanggal_mulai' => '2026-12-21',
             'tanggal_selesai' => '2026-12-22',
             'alasan_cuti' => 'Cuti haid Desember 2 hari',
+            'no_telp' => '081234567890',
+            'security_pin' => '123456',
         ])->assertRedirect();
 
         $pengajuanDes = PengajuanCuti::where('user_id', $karyawati->id)->firstOrFail();
@@ -433,6 +552,8 @@ class CutiWorkflowTest extends TestCase
             'tanggal_mulai' => '2026-12-28',
             'tanggal_selesai' => '2026-12-28',
             'alasan_cuti' => 'Haid tambahan di bulan yang sama',
+            'no_telp' => '081234567890',
+            'security_pin' => '123456',
         ])->assertSessionHasErrors('error');
 
         // Bulan berikutnya (Januari 2027: 11 Jan) memiliki jatah baru 2 hari -> berhasil
@@ -442,14 +563,18 @@ class CutiWorkflowTest extends TestCase
             'tanggal_mulai' => '2027-01-11',
             'tanggal_selesai' => '2027-01-11',
             'alasan_cuti' => 'Cuti haid bulan Januari',
+            'no_telp' => '081234567890',
+            'security_pin' => '123456',
         ])->assertRedirect();
 
         // Jika pengajuan Desember di-reject HRD, jatah bulan Desember kembali tersedia
         $this->actingAs($karyawati)->post(route('cuti.upload-scan', $pengajuanDes), [
             'scan_dokumen' => UploadedFile::fake()->create('haid_des.pdf', 100, 'application/pdf'),
+            'security_pin' => '123456',
         ]);
         $this->actingAs($hrd)->post(route('hrd.cuti.reject', $pengajuanDes), [
             'catatan_penolakan' => 'Scan kurang jelas, silakan ajukan ulang.',
+            'security_pin' => '123456',
         ])->assertRedirect();
 
         $this->actingAs($karyawati)->post(route('cuti.store'), [
@@ -458,6 +583,8 @@ class CutiWorkflowTest extends TestCase
             'tanggal_mulai' => '2026-12-28',
             'tanggal_selesai' => '2026-12-29',
             'alasan_cuti' => 'Pengajuan pengganti di Desember setelah ditolak',
+            'no_telp' => '081234567890',
+            'security_pin' => '123456',
         ])->assertRedirect();
     }
 }

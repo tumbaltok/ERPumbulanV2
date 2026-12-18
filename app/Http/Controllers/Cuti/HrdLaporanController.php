@@ -80,7 +80,7 @@ class HrdLaporanController extends Controller
                     $this->sanitizeCsvCell($item->nomor_pengajuan),
                     $this->sanitizeCsvCell($item->user?->nip ?? '-'),
                     $this->sanitizeCsvCell($item->user?->name ?? '-'),
-                    $this->sanitizeCsvCell($item->user?->job_title ?? '-'),
+                    $this->sanitizeCsvCell($item->user?->display_job_title ?: '-'),
                     $this->sanitizeCsvCell($item->user?->station?->name ?? '-'),
                     $this->sanitizeCsvCell($item->user?->schedule_label ?? '-'),
                     $this->sanitizeCsvCell($item->jenisCuti?->name_cuti ?? '-'),
@@ -108,11 +108,11 @@ class HrdLaporanController extends Controller
     private function extractFilters(Request $request): array
     {
         return [
-            'year' => (string) $request->query('year', (string) now()->year),
-            'status' => (string) $request->query('status', 'all'),
-            'station_id' => (string) $request->query('station_id', 'all'),
-            'jenis_cuti_id' => (string) $request->query('jenis_cuti_id', 'all'),
-            'q' => trim((string) $request->query('q', '')),
+            'year' => (string) $request->input('year', (string) now()->year),
+            'status' => (string) $request->input('status', 'all'),
+            'station_id' => (string) $request->input('station_id', 'all'),
+            'jenis_cuti_id' => (string) $request->input('jenis_cuti_id', 'all'),
+            'q' => trim((string) $request->input('q', '')),
         ];
     }
 

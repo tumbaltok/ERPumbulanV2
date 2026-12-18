@@ -9,16 +9,27 @@ use App\Models\Station;
 use App\Models\SubCuti;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Hash;
+use Illuminate\Support\Facades\Route;
+use Illuminate\Support\Facades\Schema;
 use Tests\TestCase;
 
 class MasterMigrationDataTest extends TestCase
 {
     use RefreshDatabase;
 
-    public function test_master_system_data_and_two_roles_are_seeded_automatically_by_migrations_without_seeder(): void
+    public function test_master_system_data_exists_seeders_empty_and_manual_db_user_with_pin_table_works(): void
     {
-        // Tanpa menjalankan MasterDataSeeder sekalipun, data master sistem sudah lengkap di database
+        // Tidak ada akun demo atau seeder user bawaan setelah migrate maupun seed
+        $this->seed();
         $this->assertSame(0, User::count());
+
+        $this->assertFalse(Route::has('register'));
+        $this->assertFalse(Schema::hasColumn('users', 'email'));
+        $this->assertFalse(Schema::hasColumn('users', 'email_verified_at'));
+        $this->assertTrue(Schema::hasTable('user_pins'));
+        $this->assertTrue(Schema::hasColumn('pengajuan_cutis', 'no_telp'));
 
         $roles = Role::orderBy('id')->pluck('slug')->all();
         $this->assertSame([Role::SLUG_KARYAWAN, Role::SLUG_HRD], $roles);
@@ -28,25 +39,33 @@ class MasterMigrationDataTest extends TestCase
         $this->assertSame(11, SubCuti::count());
         $this->assertGreaterThan(20, Holiday::forYear(2026)->count());
 
-        // Registrasi publik dapat langsung berjalan hanya dengan migrasi backend (tanpa seeder)
+        // Simulasikan Administrator meng-insert akun manual langsung ke database
         $station = Station::where('kode_stasiun', 'UMBULAN')->firstOrFail();
+        $karyawanRole = Role::where('slug', Role::SLUG_KARYAWAN)->firstOrFail();
 
-        $this->post(route('register.post'), [
+        DB::table('users')->insert([
+            'nip' => 'EMP-778899',
             'name' => 'Pegawai Produksi',
-            'email' => 'produksi@umbulan.local',
+            'password' => Hash::make('PasswordAwal123'),
             'job_title' => 'OPERATOR (Umbulan)',
             'gender' => 'Laki-laki',
+            'role_id' => $karyawanRole->id,
             'station_id' => $station->id,
             'schedule_type' => 'normal',
-            'password' => 'Password123',
-            'password_confirmation' => 'Password123',
-        ])->assertRedirect(route('verification.notice'));
+            'sisa_cuti_tahun_lalu' => 0,
+            'kuota_cuti_tahun_berjalan' => 12,
+            'sisa_cuti_tahun_berjalan' => 12,
+            'is_active' => true,
+            'created_at' => now(),
+            'updated_at' => now(),
+        ]);
 
-        $registered = User::where('email', 'produksi@umbulan.local')->firstOrFail();
-        $this->assertSame(Role::SLUG_KARYAWAN, $registered->role->slug);
+        $registered = User::where('nip', 'EMP-778899')->firstOrFail();
+        $this->assertTrue($registered->needsPinSetup());
+        $this->assertTrue($registered->needsInitialPasswordChange());
 
-        // Perintah CLI produksi untuk menetapkan Staff HRD tanpa seeder
-        $this->artisan('user:make-hrd', ['email' => 'produksi@umbulan.local'])->assertExitCode(0);
+        // Perintah CLI produksi untuk menetapkan Staff HRD berdasarkan NIP
+        $this->artisan('user:make-hrd', ['nip' => 'EMP-778899'])->assertExitCode(0);
         $this->assertTrue($registered->fresh('role')->isHrd());
     }
 }

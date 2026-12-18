@@ -39,8 +39,11 @@
                 </div>
             </div>
 
-            {{-- Seksi Foto Profil / Avatar (Dapat Diubah User & HRD) --}}
+            {{-- Seksi Foto Profil / Avatar (Dapat Diubah User & HRD dengan Konfirmasi PIN) --}}
             <form action="{{ route('profile.update') }}" method="POST" enctype="multipart/form-data"
+                  data-pin-confirm="true"
+                  data-pin-title="Konfirmasi Perubahan Profil"
+                  data-pin-subtitle="Masukkan 6 digit PIN keamanan untuk menyimpan atau menghapus foto avatar profil Anda."
                   class="p-6 sm:p-7 rounded-2xl bg-gradient-to-b from-sky-50/80 via-white to-slate-50/70 dark:from-sky-950/30 dark:via-slate-800/80 dark:to-slate-900/50 border border-sky-200/80 dark:border-sky-800/60 flex flex-col items-center text-center space-y-4">
                 @csrf
                 @method('PUT')
@@ -98,10 +101,10 @@
                     <i class="fa-solid fa-lock"></i>
                 </div>
                 <div class="flex-1 text-xs leading-relaxed text-amber-950 dark:text-amber-100 space-y-1">
-                    <p class="font-extrabold">Data Identitas Kepegawaian &amp; Jadwal Dikunci (Read-Only)</p>
+                    <p class="font-extrabold">Data Identitas Kepegawaian, Jadwal &amp; PIN Keamanan Dikunci (Read-Only)</p>
                     <p>
-                        Data nama, NIP, email, jabatan, jenis kelamin, lokasi kerja, dan jadwal kedinasan dinonaktifkan untuk seluruh akun (termasuk Staff HRD) agar tidak diubah sembarangan.
-                        Jika terjadi kesalahan input atau Anda ingin melakukan perubahan data, silakan
+                        Data nama, NIP, jabatan, jenis kelamin, lokasi kerja, jadwal kedinasan, dan PIN keamanan dinonaktifkan untuk seluruh akun (termasuk Staff HRD) agar tidak diubah sembarangan.
+                        Jika terjadi kesalahan input, lupa PIN, atau ingin perubahan data, silakan
                         @if ($adminWhatsappUrl)
                             <a href="{{ $adminWhatsappUrl }}"
                                target="_blank"
@@ -142,15 +145,23 @@
 
                 <div>
                     <label class="block text-xs font-bold text-slate-600 dark:text-slate-300 uppercase mb-1.5">
-                        Alamat Email <i class="fa-solid fa-lock text-[10px] text-slate-400 ml-1"></i>
+                        PIN Keamanan (6 Digit) <i class="fa-solid fa-lock text-[10px] text-slate-400 ml-1"></i>
                     </label>
-                    <input type="email" value="{{ $user->email }}" disabled
-                        class="w-full px-3.5 py-2.5 bg-slate-100 dark:bg-slate-900/70 text-slate-500 dark:text-slate-400 border border-slate-200 dark:border-slate-700 rounded-xl text-sm cursor-not-allowed">
+                    <div class="relative">
+                        <input type="text" value="••••••" disabled
+                            class="w-full px-3.5 py-2.5 pr-28 bg-slate-100 dark:bg-slate-900/70 text-slate-500 dark:text-slate-400 border border-slate-200 dark:border-slate-700 rounded-xl text-sm font-mono tracking-[0.25em] cursor-not-allowed">
+                        <span class="absolute inset-y-0 right-2.5 flex items-center">
+                            <span class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-emerald-100 text-emerald-700 dark:bg-emerald-950/60 dark:text-emerald-300">
+                                Aktif &bull; Terkunci
+                            </span>
+                        </span>
+                    </div>
+                    <p class="text-[10px] text-slate-400 mt-1">PIN hanya diatur sekali saat login awal. Hubungi Admin jika lupa atau ingin mereset PIN.</p>
                 </div>
 
                 <div>
                     <label class="block text-xs font-bold text-slate-600 dark:text-slate-300 uppercase mb-1.5">
-                        Bagian / Jabatan (Job Title) <i class="fa-solid fa-lock text-[10px] text-slate-400 ml-1"></i>
+                        Bagian / Jabatan Utama <i class="fa-solid fa-lock text-[10px] text-slate-400 ml-1"></i>
                     </label>
                     <select disabled class="w-full px-3.5 py-2.5 bg-slate-100 dark:bg-slate-900/70 text-slate-500 dark:text-slate-400 border border-slate-200 dark:border-slate-700 rounded-xl text-sm cursor-not-allowed">
                         @php $currentJob = $user->job_title; @endphp
@@ -167,6 +178,24 @@
 
                 <div>
                     <label class="block text-xs font-bold text-slate-600 dark:text-slate-300 uppercase mb-1.5">
+                        Jabatan Kedua / Rangkap <i class="fa-solid fa-lock text-[10px] text-slate-400 ml-1"></i>
+                    </label>
+                    <select disabled class="w-full px-3.5 py-2.5 bg-slate-100 dark:bg-slate-900/70 text-slate-500 dark:text-slate-400 border border-slate-200 dark:border-slate-700 rounded-xl text-sm cursor-not-allowed">
+                        @php $secondJob = $user->secondary_job_title; @endphp
+                        <option value="" {{ empty($secondJob) ? 'selected' : '' }}>-- Tidak Ada Jabatan Kedua --</option>
+                        @if($secondJob && !in_array($secondJob, $daftarJobTitle, true))
+                            <option value="{{ $secondJob }}" selected>{{ $secondJob }}</option>
+                        @endif
+                        @foreach($daftarJobTitle as $jobOption)
+                            <option value="{{ $jobOption }}" {{ $secondJob === $jobOption ? 'selected' : '' }}>
+                                {{ $jobOption }}
+                            </option>
+                        @endforeach
+                    </select>
+                </div>
+
+                <div>
+                    <label class="block text-xs font-bold text-slate-600 dark:text-slate-300 uppercase mb-1.5">
                         Jenis Kelamin <i class="fa-solid fa-lock text-[10px] text-slate-400 ml-1"></i>
                     </label>
                     <select disabled class="w-full px-3.5 py-2.5 bg-slate-100 dark:bg-slate-900/70 text-slate-500 dark:text-slate-400 border border-slate-200 dark:border-slate-700 rounded-xl text-sm cursor-not-allowed">
@@ -175,7 +204,7 @@
                     </select>
                 </div>
 
-                <div>
+                <div class="sm:col-span-2">
                     <label class="block text-xs font-bold text-slate-600 dark:text-slate-300 uppercase mb-1.5">
                         Lokasi Kerja (Station) <i class="fa-solid fa-lock text-[10px] text-slate-400 ml-1"></i>
                     </label>
@@ -263,8 +292,12 @@
                 @endif
             </div>
 
-            {{-- Ubah Kata Sandi Baru (Form Terpisah di Bawah) --}}
-            <form action="{{ route('profile.update') }}" method="POST" class="pt-4 border-t border-slate-100 dark:border-slate-700 space-y-4">
+            {{-- Ubah Kata Sandi Baru (Form Terpisah di Bawah + Wajib PIN Keamanan) --}}
+            <form action="{{ route('profile.update') }}" method="POST"
+                  data-pin-confirm="true"
+                  data-pin-title="Konfirmasi Ubah Kata Sandi"
+                  data-pin-subtitle="Masukkan 6 digit PIN keamanan akun Anda untuk menyetujui perubahan kata sandi."
+                  class="pt-4 border-t border-slate-100 dark:border-slate-700 space-y-4">
                 @csrf
                 @method('PUT')
                 <input type="hidden" name="update_section" value="password">

@@ -5,6 +5,7 @@ namespace Database\Factories;
 use App\Models\Role;
 use App\Models\Station;
 use App\Models\User;
+use App\Models\UserPin;
 use Illuminate\Database\Eloquent\Factories\Factory;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Str;
@@ -21,10 +22,8 @@ class UserFactory extends Factory
         return [
             'nip' => 'EMP-' . fake()->unique()->numerify('######'),
             'name' => fake()->name(),
-            'email' => fake()->unique()->safeEmail(),
-            'email_verified_at' => now(),
             'password' => static::$password ??= Hash::make('password'),
-            'job_title' => fake()->jobTitle(),
+            'job_title' => 'OPERATOR (Umbulan)',
             'gender' => 'Laki-laki',
             'role_id' => Role::where('slug', Role::SLUG_KARYAWAN)->value('id'),
             'station_id' => Station::value('id'),
@@ -36,14 +35,41 @@ class UserFactory extends Factory
             'kuota_cuti_tahun_berjalan' => 12,
             'sisa_cuti_tahun_berjalan' => 12,
             'cuti_quota_year' => (int) now()->year,
+            'is_active' => true,
             'remember_token' => Str::random(10),
         ];
     }
 
-    public function unverified(): static
+    public function configure(): static
     {
-        return $this->state(fn (array $attributes) => [
-            'email_verified_at' => null,
+        return $this->afterCreating(function (User $user): void {
+            UserPin::updateOrCreate(
+                ['user_id' => $user->id],
+                [
+                    'pin' => Hash::make('123456'),
+                    'pin_set_at' => now(),
+                    'must_change_password' => false,
+                    'password_changed_at' => now(),
+                    'failed_attempts' => 0,
+                    'locked_until' => null,
+                ]
+            );
+        });
+    }
+
+    /**
+     * Simulasi user baru yang baru di-insert ke database tanpa record PIN (wajib setup PIN & ganti sandi awal).
+     */
+    public function pendingSecuritySetup(): static
+    {
+        return $this->withoutAfterCreating();
+    }
+
+    public function hrd(): static
+    {
+        return $this->state(fn () => [
+            'role_id' => Role::where('slug', Role::SLUG_HRD)->value('id'),
+            'job_title' => 'HRD',
         ]);
     }
 }

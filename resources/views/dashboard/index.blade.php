@@ -15,7 +15,7 @@
                     </span>
                     <span class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[11px] font-bold bg-white/10 border border-white/15 text-sky-100">
                         <i class="fa-solid fa-briefcase text-[10px] text-cyan-300"></i>
-                        <span>{{ $user->job_title ?? ($user->role->role_name ?? 'Karyawan') }}</span>
+                        <span>{{ $user->display_job_title ?: ($user->role->role_name ?? 'Karyawan') }}</span>
                     </span>
                     <span class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[11px] font-bold bg-emerald-500/20 border border-emerald-300/30 text-emerald-100">
                         <i class="fa-solid fa-user-shield text-[10px]"></i>

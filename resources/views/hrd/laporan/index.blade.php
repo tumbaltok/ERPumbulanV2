@@ -16,11 +16,22 @@
             </p>
         </div>
 
-        <a href="{{ route('hrd.laporan.export', request()->query()) }}"
-           class="inline-flex items-center gap-2 px-5 py-3 rounded-2xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-extrabold shadow-md shrink-0">
-            <i class="fa-solid fa-file-csv text-sm"></i>
-            <span>Export CSV</span>
-        </a>
+        <form action="{{ route('hrd.laporan.export') }}" method="POST"
+              data-pin-confirm="true"
+              data-pin-title="Konfirmasi Export Data Laporan CSV"
+              data-pin-subtitle="Masukkan 6 digit PIN keamanan akun HRD Anda untuk mengunduh rekap data pengajuan cuti karyawan.">
+            @csrf
+            @foreach(request()->only(['q', 'year', 'station_id', 'jenis_cuti_id', 'status']) as $filterKey => $filterVal)
+                @if($filterVal !== null && $filterVal !== '')
+                    <input type="hidden" name="{{ $filterKey }}" value="{{ $filterVal }}">
+                @endif
+            @endforeach
+            <button type="submit"
+                    class="inline-flex items-center gap-2 px-5 py-3 rounded-2xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-extrabold shadow-md shrink-0 cursor-pointer">
+                <i class="fa-solid fa-file-csv text-sm"></i>
+                <span>Export CSV</span>
+            </button>
+        </form>
     </div>
 
     {{-- Summary --}}

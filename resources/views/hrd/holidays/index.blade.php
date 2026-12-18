@@ -25,7 +25,10 @@
                 </select>
             </form>
 
-            <form action="{{ route('hrd.holidays.sync') }}" method="POST">
+            <form action="{{ route('hrd.holidays.sync') }}" method="POST"
+                  data-pin-confirm="true"
+                  data-pin-title="Konfirmasi Sinkronisasi Hari Libur"
+                  data-pin-subtitle="Masukkan 6 digit PIN keamanan akun HRD Anda untuk menyinkronkan baseline hari libur tahun {{ $year }}.">
                 @csrf
                 <input type="hidden" name="year" value="{{ $year }}">
                 <button type="submit" class="px-4 py-2.5 rounded-xl bg-sky-600 hover:bg-sky-700 text-white text-xs font-bold shadow-xs cursor-pointer flex items-center gap-1.5">
@@ -51,7 +54,11 @@
                 <span>Tambah Hari Libur</span>
             </h2>
 
-            <form action="{{ route('hrd.holidays.store') }}" method="POST" class="space-y-4 text-xs">
+            <form action="{{ route('hrd.holidays.store') }}" method="POST"
+                  data-pin-confirm="true"
+                  data-pin-title="Konfirmasi Tambah Hari Libur"
+                  data-pin-subtitle="Masukkan 6 digit PIN keamanan akun HRD Anda untuk menyimpan tanggal hari libur nasional / cuti bersama."
+                  class="space-y-4 text-xs">
                 @csrf
                 <div>
                     <label class="block font-bold text-slate-700 dark:text-slate-200 mb-1.5">Tanggal <span class="text-rose-500">*</span></label>
@@ -114,7 +121,11 @@
                                                 class="px-2.5 py-1.5 rounded-lg bg-slate-100 hover:bg-slate-200 dark:bg-slate-700 text-slate-700 dark:text-slate-200 font-bold cursor-pointer">
                                             Edit
                                         </button>
-                                        <form action="{{ route('hrd.holidays.destroy', $h) }}" method="POST" onsubmit="return confirm('Hapus hari libur ini?')">
+                                        <form action="{{ route('hrd.holidays.destroy', $h) }}" method="POST"
+                                              data-pin-confirm="true"
+                                              data-pin-tone="danger"
+                                              data-pin-title="Konfirmasi Hapus Hari Libur"
+                                              data-pin-subtitle="Hari libur {{ $h->holiday_name }} akan dihapus. Masukkan 6 digit PIN keamanan HRD untuk melanjutkan.">
                                             @csrf
                                             @method('DELETE')
                                             <button type="submit" class="px-2.5 py-1.5 rounded-lg bg-rose-50 hover:bg-rose-100 text-rose-700 font-bold cursor-pointer">
@@ -145,7 +156,11 @@
             <h3 class="text-sm font-black text-slate-800 dark:text-slate-100">Edit Hari Libur</h3>
             <button type="button" onclick="closeHolidayModal()" class="text-slate-400 hover:text-rose-600 cursor-pointer"><i class="fa-solid fa-xmark"></i></button>
         </div>
-        <form id="editHolidayForm" method="POST" class="p-6 space-y-4 text-xs">
+        <form id="editHolidayForm" method="POST"
+              data-pin-confirm="true"
+              data-pin-title="Konfirmasi Perubahan Hari Libur"
+              data-pin-subtitle="Masukkan 6 digit PIN keamanan akun HRD Anda untuk menyimpan perubahan data hari libur."
+              class="p-6 space-y-4 text-xs">
             @csrf
             @method('PUT')
             <div>

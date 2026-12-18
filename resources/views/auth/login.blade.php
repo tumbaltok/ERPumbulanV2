@@ -28,7 +28,7 @@
 </head>
 <body class="bg-slate-50 min-h-screen flex items-center justify-center p-3 sm:p-6 md:p-8 overflow-x-hidden">
 
-    <div class="bg-white w-full max-w-5xl rounded-2xl sm:rounded-3xl shadow-2xl overflow-hidden flex flex-col md:flex-row h-auto md:min-h-[620px] border border-slate-100 my-4 md:my-0">
+    <div class="bg-white w-full max-w-5xl rounded-2xl sm:rounded-3xl shadow-2xl overflow-hidden flex flex-col md:flex-row h-auto md:min-h-[600px] border border-slate-100 my-4 md:my-0">
 
         {{-- Sisi Kiri: Branding Korporat PT. META ADHYA TIRTA UMBULAN --}}
         <div class="w-full md:w-1/2 wave-bg text-white p-5 sm:p-7 md:p-10 flex flex-col justify-between relative overflow-hidden shrink-0">
@@ -76,12 +76,12 @@
                         <div class="p-2.5 rounded-xl bg-white/5 border border-white/10">
                             <span class="text-[9px] text-cyan-200/80 uppercase tracking-wider block font-semibold">Pengajuan</span>
                             <span class="text-xs sm:text-sm font-black text-cyan-200 font-mono">Terpadu</span>
-                            <span class="text-[9px] text-white/60 block">Cuti & Ijin</span>
+                            <span class="text-[9px] text-white/60 block">Cuti, CAR &amp; MPR</span>
                         </div>
                         <div class="p-2.5 rounded-xl bg-white/5 border border-white/10">
-                            <span class="text-[9px] text-cyan-200/80 uppercase tracking-wider block font-semibold">Formulir</span>
-                            <span class="text-xs sm:text-sm font-black text-white font-mono">Cetak PDF</span>
-                            <span class="text-[9px] text-white/60 block">TTD Atasan</span>
+                            <span class="text-[9px] text-cyan-200/80 uppercase tracking-wider block font-semibold">Keamanan</span>
+                            <span class="text-xs sm:text-sm font-black text-white font-mono">PIN 6 Digit</span>
+                            <span class="text-[9px] text-white/60 block">Otentikasi NIP</span>
                         </div>
                         <div class="p-2.5 rounded-xl bg-white/5 border border-white/10">
                             <span class="text-[9px] text-cyan-200/80 uppercase tracking-wider block font-semibold">Validasi</span>
@@ -92,7 +92,7 @@
 
                     <div class="flex items-center justify-between text-[10px] text-cyan-100/90 bg-white/5 px-3 py-1.5 rounded-lg border border-white/5 font-mono">
                         <span class="flex items-center gap-1.5">
-                            <i class="fa-solid fa-shield-halved text-cyan-300"></i> Autentikasi Terenkripsi
+                            <i class="fa-solid fa-shield-halved text-cyan-300"></i> Proteksi PIN &amp; Kata Sandi
                         </span>
                         <span class="text-emerald-300 font-semibold flex items-center gap-1">
                             <i class="fa-solid fa-circle-check text-[9px]"></i> Sistem Online
@@ -100,27 +100,27 @@
                     </div>
                 </div>
 
-                <div class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-white/10 backdrop-blur-md border border-white/15 text-[10px] font-bold tracking-wider text-cyan-200 uppercase mb-2.5">
-                    <i class="fa-solid fa-id-badge text-cyan-300 text-xs"></i>
-                    <span>Sistem Informasi & Layanan Karyawan</span>
+                <div class="inline-flex items-center space-x-2 px-3 py-1 rounded-full bg-white/10 backdrop-blur-md border border-white/20 text-[11px] font-semibold tracking-wide text-cyan-200 mb-3 shadow-xs">
+                    <i class="fa-solid fa-id-card-clip"></i>
+                    <span>SISTEM INFORMASI &amp; LAYANAN KARYAWAN</span>
                 </div>
 
-                <h1 class="text-2xl font-extrabold leading-tight text-white mb-2 tracking-tight">
-                    Pusat Layanan Terpadu Cuti & Ijin
+                <h1 class="text-xl lg:text-2xl font-extrabold leading-snug mb-2 text-white tracking-tight">
+                    Pusat Layanan Terpadu Cuti, CAR &amp; MPR
                 </h1>
 
-                <p class="text-cyan-100/85 text-xs sm:text-sm font-light leading-relaxed mb-4">
-                    Portal internal pengelolaan permohonan cuti/ijin karyawan, pencetakan formulir resmi bertanda tangan atasan, hingga verifikasi & pemotongan saldo cuti oleh Staff HRD.
+                <p class="text-cyan-100/85 text-xs lg:text-sm leading-relaxed mb-4">
+                    Masuk menggunakan NIP terdaftar untuk mengelola pengajuan cuti/ijin, pengajuan CAR &amp; MPR, hingga validasi HRD dengan konfirmasi PIN keamanan 6 digit.
                 </p>
 
-                <div class="grid grid-cols-1 gap-2 w-full text-xs">
+                <div class="w-full space-y-2">
                     <div class="flex items-center gap-2.5 bg-white/5 backdrop-blur-sm px-3 py-2 rounded-xl border border-white/10">
-                        <i class="fa-solid fa-print text-cyan-300 text-xs shrink-0"></i>
-                        <span class="text-[11px] font-medium text-cyan-100">Cetak Formulir Resmi & Unggah Scan Bertanda Tangan Atasan</span>
+                        <i class="fa-solid fa-key text-cyan-300 text-xs shrink-0"></i>
+                        <span class="text-[11px] font-medium text-cyan-100">Login Berbasis NIP &amp; Verifikasi PIN Keamanan 6 Digit</span>
                     </div>
                     <div class="flex items-center gap-2.5 bg-white/5 backdrop-blur-sm px-3 py-2 rounded-xl border border-white/10">
                         <i class="fa-solid fa-clipboard-check text-cyan-300 text-xs shrink-0"></i>
-                        <span class="text-[11px] font-medium text-cyan-100">Verifikasi Transaksional HRD & Sinkronisasi Kuota Cuti</span>
+                        <span class="text-[11px] font-medium text-cyan-100">Verifikasi Transaksional HRD &amp; Sinkronisasi Kuota Cuti</span>
                     </div>
                 </div>
             </div>
@@ -133,7 +133,7 @@
             </div>
         </div>
 
-        {{-- Sisi Kanan: Formulir Masuk --}}
+        {{-- Sisi Kanan: Formulir Masuk NIP --}}
         <div class="w-full md:w-1/2 p-5 sm:p-8 md:p-10 flex flex-col justify-between bg-white">
             @if (session('success'))
                 <div class="mb-4 p-4 rounded-xl bg-emerald-50 border border-emerald-200 text-emerald-800 text-xs sm:text-sm flex items-start space-x-3 shadow-xs">
@@ -162,7 +162,7 @@
                             <i class="fa-solid fa-arrow-right-to-bracket text-[10px]"></i> Portal Otentikasi
                         </div>
                         <h2 class="text-2xl sm:text-3xl font-extrabold text-slate-800 tracking-tight">Selamat Datang</h2>
-                        <p class="text-slate-500 text-xs sm:text-sm mt-0.5">Silakan masuk menggunakan email & kata sandi Anda.</p>
+                        <p class="text-slate-500 text-xs sm:text-sm mt-0.5">Silakan masuk menggunakan NIP &amp; kata sandi Anda.</p>
                     </div>
                 </div>
 
@@ -179,14 +179,14 @@
                     @csrf
 
                     <div class="space-y-1.5">
-                        <label for="email" class="block text-xs font-bold text-slate-700 uppercase tracking-wider">Alamat Email</label>
+                        <label for="nip" class="block text-xs font-bold text-slate-700 uppercase tracking-wider">NIP (Nomor Induk Pegawai)</label>
                         <div class="relative group">
                             <div class="absolute inset-y-0 left-0 pl-3.5 flex items-center pointer-events-none text-slate-400 group-focus-within:text-sky-600 transition-colors">
-                                <i class="fa-solid fa-envelope text-xs"></i>
+                                <i class="fa-solid fa-id-badge text-xs"></i>
                             </div>
-                            <input type="email" id="email" name="email" required value="{{ old('email') }}"
+                            <input type="text" id="nip" name="nip" required value="{{ old('nip') }}" autocomplete="username" autofocus
                                 class="block w-full pl-10 pr-4 py-3 bg-slate-50/90 border border-slate-200/90 rounded-xl text-slate-800 placeholder-slate-400 text-xs sm:text-sm transition-all focus:outline-none focus:ring-4 focus:ring-sky-500/15 focus:border-sky-500 focus:bg-white shadow-2xs"
-                                placeholder="Contoh: nama@perusahaan.com">
+                                placeholder="Contoh: EMP-2024001">
                         </div>
                     </div>
 
@@ -196,7 +196,7 @@
                             <div class="absolute inset-y-0 left-0 pl-3.5 flex items-center pointer-events-none text-slate-400 group-focus-within:text-sky-600 transition-colors">
                                 <i class="fa-solid fa-lock text-xs"></i>
                             </div>
-                            <input type="password" id="password" name="password" required
+                            <input type="password" id="password" name="password" required autocomplete="current-password"
                                 class="block w-full pl-10 pr-10 py-3 bg-slate-50/90 border border-slate-200/90 rounded-xl text-slate-800 placeholder-slate-400 text-xs sm:text-sm transition-all focus:outline-none focus:ring-4 focus:ring-sky-500/15 focus:border-sky-500 focus:bg-white shadow-2xs"
                                 placeholder="Masukkan kata sandi Anda">
                             <button type="button" onclick="togglePasswordVisibility()" class="absolute inset-y-0 right-0 pr-3.5 flex items-center text-slate-400 hover:text-sky-600 cursor-pointer" title="Tampilkan / Sembunyikan Kata Sandi">
@@ -220,34 +220,12 @@
                     </button>
                 </form>
 
-                <div class="mt-4 text-center text-xs sm:text-sm text-slate-500">
-                    Belum memiliki akun kepegawaian?
-                    <a href="{{ route('register') }}" class="font-bold text-sky-600 hover:text-sky-700 hover:underline">Daftar Akun Baru</a>
+                <div class="mt-6 p-3.5 rounded-2xl bg-slate-50 border border-slate-200/80 text-[11px] text-slate-500 flex items-start gap-2.5">
+                    <i class="fa-solid fa-circle-info text-sky-600 mt-0.5 shrink-0"></i>
+                    <span>
+                        Akun kepegawaian dibuat secara terpusat oleh Administrator / HRD. Hubungi Admin jika belum memiliki akses NIP atau lupa kata sandi.
+                    </span>
                 </div>
-
-                @php
-                    $showDemoLogin = ! app()->isProduction()
-                        && \App\Models\User::whereIn('email', ['yoga@umbulan.local', 'hrd@umbulan.local'])->exists();
-                @endphp
-
-                @if($showDemoLogin)
-                    {{-- Panduan Akun Pengujian Cepat (hanya tampil di non-production bila akun demo tersedia) --}}
-                    <div class="mt-5 p-3.5 rounded-2xl bg-slate-50 border border-slate-200/80 text-[11px] text-slate-600 space-y-1.5">
-                        <div class="font-bold text-slate-700 flex items-center justify-between">
-                            <span><i class="fa-solid fa-key text-sky-600 mr-1"></i> Akun Demo Pengujian (Password: <code class="px-1 py-0.5 bg-white border border-slate-200 rounded">password</code>)</span>
-                        </div>
-                        <div class="grid grid-cols-1 sm:grid-cols-2 gap-2 pt-1">
-                            <button type="button" onclick="fillDemoLogin('yoga@umbulan.local')" class="text-left px-3 py-2 rounded-xl bg-white hover:bg-sky-50 border border-slate-200 hover:border-sky-300 transition-all cursor-pointer">
-                                <span class="block font-bold text-slate-800">User / Karyawan (Yoga)</span>
-                                <span class="text-[10px] text-slate-500 truncate block">yoga@umbulan.local</span>
-                            </button>
-                            <button type="button" onclick="fillDemoLogin('hrd@umbulan.local')" class="text-left px-3 py-2 rounded-xl bg-white hover:bg-sky-50 border border-slate-200 hover:border-sky-300 transition-all cursor-pointer">
-                                <span class="block font-bold text-slate-800">Staff HRD (Siti Rahmawati)</span>
-                                <span class="text-[10px] text-slate-500 truncate block">hrd@umbulan.local</span>
-                            </button>
-                        </div>
-                    </div>
-                @endif
             </div>
 
             <div class="text-center text-[10px] text-slate-400 mt-6 md:hidden">
@@ -268,13 +246,6 @@
                 toggleIcon.classList.replace('fa-eye-slash', 'fa-eye');
             }
         }
-
-        @if($showDemoLogin ?? false)
-            function fillDemoLogin(email) {
-                document.getElementById('email').value = email;
-                document.getElementById('password').value = 'password';
-            }
-        @endif
 
         function updateLiveClock() {
             const clockEl = document.getElementById('liveClock');

@@ -53,7 +53,7 @@
                     </div>
                     <div>
                         <dt class="text-slate-400 font-semibold">NIP / Jabatan</dt>
-                        <dd class="font-bold text-slate-800 dark:text-slate-100 mt-0.5">{{ $item->user->nip ?? '-' }} • {{ $item->user->job_title }}</dd>
+                        <dd class="font-bold text-slate-800 dark:text-slate-100 mt-0.5">{{ $item->user->nip ?? '-' }} • {{ $item->user->display_job_title ?: '-' }}</dd>
                     </div>
                     <div>
                         <dt class="text-slate-400 font-semibold">Lokasi Kerja (Station)</dt>
@@ -182,7 +182,11 @@
                         <i class="fa-solid fa-circle-check"></i>
                         <span>Setujui Pengajuan {{ $item->tipe }} (Approve)</span>
                     </h3>
-                    <form action="{{ route($routeApprove, $item->id) }}" method="POST" class="space-y-4">
+                    <form action="{{ route($routeApprove, $item->id) }}" method="POST"
+                          data-pin-confirm="true"
+                          data-pin-title="Konfirmasi Persetujuan (Approve) {{ $item->tipe }}"
+                          data-pin-subtitle="Masukkan 6 digit PIN keamanan akun HRD Anda untuk menyetujui berkas {{ $item->tipe }} {{ $item->nomor_pengajuan }}."
+                          class="space-y-4">
                         @csrf
                         <label class="flex items-start gap-2.5 p-3 rounded-2xl bg-emerald-50/70 dark:bg-emerald-950/30 border border-emerald-200 dark:border-emerald-800 cursor-pointer text-xs">
                             <input type="checkbox" name="verifikasi_ttd_pimpinan" value="1" required class="mt-0.5 h-4 w-4 text-emerald-600 rounded">
@@ -210,7 +214,12 @@
                         <i class="fa-solid fa-circle-xmark"></i>
                         <span>Tolak Pengajuan (Reject)</span>
                     </h3>
-                    <form action="{{ route($routeReject, $item->id) }}" method="POST" class="space-y-4">
+                    <form action="{{ route($routeReject, $item->id) }}" method="POST"
+                          data-pin-confirm="true"
+                          data-pin-tone="danger"
+                          data-pin-title="Konfirmasi Penolakan (Reject) {{ $item->tipe }}"
+                          data-pin-subtitle="Masukkan 6 digit PIN keamanan akun HRD Anda untuk menolak berkas {{ $item->tipe }} {{ $item->nomor_pengajuan }}."
+                          class="space-y-4">
                         @csrf
                         <div>
                             <label class="block text-xs font-bold text-slate-700 dark:text-slate-200 mb-1.5">

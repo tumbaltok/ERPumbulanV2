@@ -92,11 +92,7 @@ class HrdApprovalProcurementController extends Controller
         if ($search !== '') {
             $query->where(function ($q) use ($search): void {
                 $q->where('nomor_pengajuan', 'like', "%{$search}%")
-                    ->orWhereHas('user', function ($uq) use ($search): void {
-                        $uq->where('name', 'like', "%{$search}%")
-                            ->orWhere('nip', 'like', "%{$search}%")
-                            ->orWhere('job_title', 'like', "%{$search}%");
-                    });
+                    ->orWhereHas('user', fn ($uq) => $uq->searchIdentity($search));
             });
         }
 

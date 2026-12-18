@@ -63,7 +63,7 @@ class HrdStationController extends Controller
 
         return redirect()
             ->route('hrd.stations.index')
-            ->with('success', "Penempatan kerja \"{$station->name}\" berhasil ditambahkan dan otomatis tampil pada halaman Register.");
+            ->with('success', "Penempatan kerja \"{$station->name}\" berhasil ditambahkan.");
     }
 
     public function update(Request $request, Station $station): RedirectResponse
@@ -90,7 +90,7 @@ class HrdStationController extends Controller
 
         return redirect()
             ->route('hrd.stations.index')
-            ->with('success', "Data penempatan kerja \"{$station->name}\" berhasil diperbarui di seluruh sistem & form Register.");
+            ->with('success', "Data penempatan kerja \"{$station->name}\" berhasil diperbarui di seluruh sistem.");
     }
 
     public function destroy(Station $station): RedirectResponse
@@ -108,6 +108,6 @@ class HrdStationController extends Controller
 
         return redirect()
             ->route('hrd.stations.index')
-            ->with('success', "Penempatan kerja \"{$name}\" berhasil dihapus dan dikeluarkan dari daftar Register.");
+            ->with('success', "Penempatan kerja \"{$name}\" berhasil dihapus.");
     }
 }

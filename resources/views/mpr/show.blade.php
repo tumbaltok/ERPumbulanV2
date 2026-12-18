@@ -55,7 +55,7 @@
                 <dl class="grid grid-cols-1 sm:grid-cols-2 gap-4 text-xs">
                     <div>
                         <dt class="text-slate-400 font-semibold">Pemohon</dt>
-                        <dd class="font-bold text-slate-800 dark:text-slate-100 mt-0.5">{{ $mpr->user->name }} ({{ $mpr->user->job_title }})</dd>
+                        <dd class="font-bold text-slate-800 dark:text-slate-100 mt-0.5">{{ $mpr->user->name }} ({{ $mpr->user->display_job_title ?: '-' }})</dd>
                     </div>
                     <div>
                         <dt class="text-slate-400 font-semibold">Departemen</dt>

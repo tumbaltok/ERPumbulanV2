@@ -47,7 +47,7 @@
                     </div>
                     <div>
                         <dt class="text-slate-400 font-semibold">NIP / Jabatan</dt>
-                        <dd class="font-bold text-slate-800 dark:text-slate-100 mt-0.5">{{ $pengajuan->user->nip ?? '-' }} • {{ $pengajuan->user->job_title }}</dd>
+                        <dd class="font-bold text-slate-800 dark:text-slate-100 mt-0.5">{{ $pengajuan->user->nip ?? '-' }} • {{ $pengajuan->user->display_job_title ?: '-' }}</dd>
                     </div>
                     <div>
                         <dt class="text-slate-400 font-semibold">Lokasi Kerja (Station)</dt>
@@ -76,6 +76,10 @@
                                 ({{ $pengajuan->apakahMemotongSaldo() ? 'Memotong Kuota Cuti' : 'Tidak Memotong Kuota' }})
                             </span>
                         </dd>
+                    </div>
+                    <div>
+                        <dt class="text-slate-400 font-semibold">Nomor yang Bisa Dihubungi</dt>
+                        <dd class="font-bold text-slate-800 dark:text-slate-100 mt-0.5">{{ $pengajuan->no_telp ?: '-' }}</dd>
                     </div>
                     <div class="sm:col-span-2">
                         <dt class="text-slate-400 font-semibold">Keperluan / Alasan</dt>
@@ -170,7 +174,11 @@
                         <i class="fa-solid fa-circle-check"></i>
                         <span>Setujui Pengajuan Cuti (Approve)</span>
                     </h3>
-                    <form action="{{ route('hrd.cuti.approve', $pengajuan) }}" method="POST" class="space-y-4">
+                    <form action="{{ route('hrd.cuti.approve', $pengajuan) }}" method="POST"
+                          data-pin-confirm="true"
+                          data-pin-title="Konfirmasi Persetujuan (Approve) Cuti"
+                          data-pin-subtitle="Masukkan 6 digit PIN keamanan akun HRD Anda untuk menyetujui pengajuan cuti {{ $pengajuan->nomor_pengajuan }}."
+                          class="space-y-4">
                         @csrf
                         <label class="flex items-start gap-2.5 p-3 rounded-2xl bg-emerald-50/70 dark:bg-emerald-950/30 border border-emerald-200 dark:border-emerald-800 cursor-pointer text-xs">
                             <input type="checkbox" name="verifikasi_ttd_atasan" value="1" required class="mt-0.5 h-4 w-4 text-emerald-600 rounded">
@@ -199,7 +207,12 @@
                         <i class="fa-solid fa-circle-xmark"></i>
                         <span>Tolak Pengajuan (Reject)</span>
                     </h3>
-                    <form action="{{ route('hrd.cuti.reject', $pengajuan) }}" method="POST" class="space-y-4">
+                    <form action="{{ route('hrd.cuti.reject', $pengajuan) }}" method="POST"
+                          data-pin-confirm="true"
+                          data-pin-tone="danger"
+                          data-pin-title="Konfirmasi Penolakan (Reject) Cuti"
+                          data-pin-subtitle="Masukkan 6 digit PIN keamanan akun HRD Anda untuk menolak pengajuan cuti {{ $pengajuan->nomor_pengajuan }}."
+                          class="space-y-4">
                         @csrf
                         <div>
                             <label class="block text-xs font-bold text-slate-700 dark:text-slate-200 mb-1.5">

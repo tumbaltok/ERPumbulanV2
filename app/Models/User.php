@@ -3,14 +3,14 @@
 namespace App\Models;
 
 use Database\Factories\UserFactory;
-use Illuminate\Contracts\Auth\MustVerifyEmail;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
+use Illuminate\Database\Eloquent\Relations\HasOne;
 use Illuminate\Foundation\Auth\User as Authenticatable;
 use Illuminate\Notifications\Notifiable;
 
-class User extends Authenticatable implements MustVerifyEmail
+class User extends Authenticatable
 {
     /** @use HasFactory<UserFactory> */
     use HasFactory, Notifiable;
@@ -47,6 +47,7 @@ class User extends Authenticatable implements MustVerifyEmail
         'Q.HSE (Booster-M)',
         'Q.HSE (Umbulan)',
         'SECRETARY',
+        'SPV MAINTANANCE (Umbulan)',
         'SPV OPERATOR (Booster-M)',
         'SPV OPERATOR (Umbulan)',
         'SUPORT',
@@ -58,6 +59,7 @@ class User extends Authenticatable implements MustVerifyEmail
      * @var array<int, string>
      */
     public const EXECUTIVE_JOB_TITLES = [
+        'BOD',
         'EXCECUTIVE ADVISOR',
         'GENERAL MANAGER',
     ];
@@ -84,10 +86,9 @@ class User extends Authenticatable implements MustVerifyEmail
     protected $fillable = [
         'nip',
         'name',
-        'email',
-        'email_verified_at',
         'password',
         'job_title',
+        'secondary_job_title',
         'gender',
         'role_id',
         'station_id',
@@ -116,7 +117,6 @@ class User extends Authenticatable implements MustVerifyEmail
     protected function casts(): array
     {
         return [
-            'email_verified_at' => 'datetime',
             'password' => 'hashed',
             'normal_work_days' => 'array',
             'roster_start_date' => 'date',
@@ -181,6 +181,34 @@ class User extends Authenticatable implements MustVerifyEmail
         return $this->belongsTo(Station::class, 'station_id');
     }
 
+    public function userPin(): HasOne
+    {
+        return $this->hasOne(UserPin::class, 'user_id');
+    }
+
+    public function hasPinConfigured(): bool
+    {
+        $pinRecord = $this->userPin;
+
+        return $pinRecord !== null && ! empty($pinRecord->pin);
+    }
+
+    public function needsPinSetup(): bool
+    {
+        return ! $this->hasPinConfigured();
+    }
+
+    public function needsInitialPasswordChange(): bool
+    {
+        $pinRecord = $this->userPin;
+
+        if (! $pinRecord) {
+            return true;
+        }
+
+        return (bool) $pinRecord->must_change_password || $pinRecord->password_changed_at === null;
+    }
+
     public function pengajuanCuti(): HasMany
     {
         return $this->hasMany(PengajuanCuti::class, 'user_id');
@@ -204,6 +232,45 @@ class User extends Authenticatable implements MustVerifyEmail
     public function getTotalSisaCutiAttribute(): int
     {
         return (int) $this->sisa_cuti_tahun_lalu + (int) $this->sisa_cuti_tahun_berjalan;
+    }
+
+    /**
+     * Daftar jabatan aktif milik user (1 atau maksimal 2 jabatan unik tanpa duplikasi).
+     *
+     * @return array<int, string>
+     */
+    public function getJobTitleListAttribute(): array
+    {
+        $titles = [];
+        foreach ([$this->job_title, $this->secondary_job_title] as $rawTitle) {
+            $trimmed = trim((string) $rawTitle);
+            if ($trimmed !== '' && ! in_array($trimmed, $titles, true)) {
+                $titles[] = $trimmed;
+            }
+        }
+
+        return $titles;
+    }
+
+    /**
+     * Label gabungan jabatan user (contoh: "PROCUREMENT / OPERATIONAL").
+     */
+    public function getDisplayJobTitleAttribute(): string
+    {
+        return implode(' / ', $this->job_title_list);
+    }
+
+    /**
+     * Cari karyawan berdasarkan nama, NIP, jabatan utama, maupun jabatan kedua.
+     */
+    public function scopeSearchIdentity($query, string $keyword)
+    {
+        return $query->where(function ($q) use ($keyword): void {
+            $q->where('name', 'like', "%{$keyword}%")
+                ->orWhere('nip', 'like', "%{$keyword}%")
+                ->orWhere('job_title', 'like', "%{$keyword}%")
+                ->orWhere('secondary_job_title', 'like', "%{$keyword}%");
+        });
     }
 
     public function hasRole(string|array $roles): bool

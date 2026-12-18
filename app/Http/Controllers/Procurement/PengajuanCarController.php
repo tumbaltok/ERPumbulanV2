@@ -4,6 +4,7 @@ namespace App\Http\Controllers\Procurement;
 
 use App\Http\Requests\Procurement\StoreCarRequest;
 use App\Http\Requests\Procurement\UploadScanProcurementRequest;
+use App\Http\Requests\Security\ConfirmSecurityPinRequest;
 use App\Models\PengajuanCar;
 use App\Models\Procurement;
 use App\Models\ProcurementDetail;
@@ -259,7 +260,7 @@ class PengajuanCarController extends BaseProcurementController
         );
     }
 
-    public function destroy(PengajuanCar $car): RedirectResponse
+    public function destroy(ConfirmSecurityPinRequest $request, PengajuanCar $car): RedirectResponse
     {
         $car->load('details');
         $itemPaths = $car->details->pluck('dokumen_nota_path')->filter()->all();

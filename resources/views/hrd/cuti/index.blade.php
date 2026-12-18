@@ -97,7 +97,7 @@
                         <tr class="hover:bg-sky-50/40 dark:hover:bg-slate-700/40 transition-colors">
                             <td class="px-6 py-4 align-middle">
                                 <div class="font-bold text-slate-800 dark:text-slate-100">{{ $item->user->name }}</div>
-                                <div class="text-[11px] text-slate-500">{{ $item->user->job_title }} • {{ $item->user->station->name ?? '-' }}</div>
+                                <div class="text-[11px] text-slate-500">{{ $item->user->display_job_title ?: '-' }} • {{ $item->user->station->name ?? '-' }}</div>
                                 <div class="text-[10px] font-semibold text-sky-600 mt-0.5">Sisa Cuti: {{ $item->user->total_sisa_cuti }} Hari</div>
                             </td>
                             <td class="px-6 py-4 align-middle">

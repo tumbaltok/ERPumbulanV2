@@ -45,7 +45,11 @@
 
     {{-- Pengaturan HRD: Batas Sisa Cuti & WhatsApp Admin --}}
     <div class="bg-white dark:bg-slate-800 rounded-3xl border border-amber-200/80 dark:border-amber-800/60 p-4 sm:p-5 shadow-xs">
-        <form action="{{ route('hrd.karyawan.settings') }}" method="POST" class="grid grid-cols-1 lg:grid-cols-12 gap-4 items-end text-xs">
+        <form action="{{ route('hrd.karyawan.settings') }}" method="POST"
+              data-pin-confirm="true"
+              data-pin-title="Konfirmasi Pengaturan Sistem HRD"
+              data-pin-subtitle="Masukkan 6 digit PIN keamanan HRD untuk mengubah batas berlaku sisa cuti tahun lalu atau nomor WhatsApp Admin."
+              class="grid grid-cols-1 lg:grid-cols-12 gap-4 items-end text-xs">
             @csrf
             @method('PUT')
             <div class="lg:col-span-5 space-y-1">
@@ -91,7 +95,7 @@
     {{-- Filter --}}
     <div class="bg-white dark:bg-slate-800 rounded-3xl border border-slate-200/80 dark:border-slate-700 p-4 shadow-xs">
         <form action="{{ route('hrd.karyawan.index') }}" method="GET" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-3 text-xs">
-            <input type="text" name="q" value="{{ $search }}" placeholder="Cari nama, NIP, email, jabatan..."
+            <input type="text" name="q" value="{{ $search }}" placeholder="Cari nama, NIP, jabatan..."
                    class="px-3.5 py-2.5 rounded-xl bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-700 text-slate-800 dark:text-slate-100">
             <select name="role_id" class="px-3.5 py-2.5 rounded-xl bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-700 text-slate-800 dark:text-slate-100">
                 <option value="all">Semua Role</option>
@@ -146,14 +150,19 @@
                                 <div class="flex items-center gap-3">
                                     <x-user-avatar :user="$emp" size="md" />
                                     <div class="min-w-0">
-                                        <div class="flex items-center gap-2">
+                                        <div class="flex flex-wrap items-center gap-2">
                                             <span class="font-extrabold text-slate-800 dark:text-slate-100">{{ $emp->name }}</span>
                                             @if(! $emp->is_active)
                                                 <span class="px-1.5 py-0.5 rounded bg-rose-100 text-rose-700 text-[10px] font-bold">Nonaktif</span>
                                             @endif
+                                            @if($emp->hasPinConfigured())
+                                                <span class="px-1.5 py-0.5 rounded bg-emerald-100 text-emerald-700 dark:bg-emerald-950/60 dark:text-emerald-300 text-[10px] font-bold">PIN Aktif</span>
+                                            @else
+                                                <span class="px-1.5 py-0.5 rounded bg-amber-100 text-amber-700 dark:bg-amber-950/60 dark:text-amber-300 text-[10px] font-bold">Belum Set PIN</span>
+                                            @endif
                                         </div>
-                                        <span class="text-[11px] text-slate-500 block">{{ $emp->email }} {{ $emp->nip ? '• ' . $emp->nip : '' }}</span>
-                                        <span class="text-[11px] text-sky-700 dark:text-sky-400 font-semibold block">{{ $emp->job_title }}</span>
+                                        <span class="text-[11px] text-slate-500 block font-mono">NIP: {{ $emp->nip }}</span>
+                                        <span class="text-[11px] text-sky-700 dark:text-sky-400 font-semibold block">{{ $emp->display_job_title ?: '-' }}</span>
                                     </div>
                                 </div>
                             </td>
@@ -178,15 +187,32 @@
                                     Lalu: {{ $emp->sisa_cuti_tahun_lalu }} • Kini {{ $emp->cuti_quota_year ?? now()->year }}: {{ $emp->sisa_cuti_tahun_berjalan }}/{{ $emp->kuota_cuti_tahun_berjalan }}
                                 </span>
                             </td>
-                            <td class="px-5 py-4 text-center">
-                                <button type="button"
-                                        data-emp="{{ json_encode($emp->only(['id', 'name', 'nip', 'gender', 'role_id', 'station_id', 'job_title', 'schedule_type', 'sisa_cuti_tahun_lalu', 'kuota_cuti_tahun_berjalan', 'sisa_cuti_tahun_berjalan', 'is_active'])) }}"
-                                        data-shift="{{ $shiftChoice }}"
-                                        onclick="openKaryawanModal(this)"
-                                        class="px-3.5 py-2 rounded-xl bg-sky-600 hover:bg-sky-700 text-white font-bold inline-flex items-center gap-1.5 cursor-pointer">
-                                    <i class="fa-solid fa-sliders"></i>
-                                    <span>Atur</span>
-                                </button>
+                            <td class="px-5 py-4 text-center whitespace-nowrap">
+                                <div class="inline-flex items-center gap-1.5">
+                                    <button type="button"
+                                            data-emp="{{ json_encode($emp->only(['id', 'name', 'nip', 'gender', 'role_id', 'station_id', 'job_title', 'secondary_job_title', 'schedule_type', 'sisa_cuti_tahun_lalu', 'kuota_cuti_tahun_berjalan', 'sisa_cuti_tahun_berjalan', 'is_active'])) }}"
+                                            data-shift="{{ $shiftChoice }}"
+                                            onclick="openKaryawanModal(this)"
+                                            class="px-3 py-2 rounded-xl bg-sky-600 hover:bg-sky-700 text-white font-bold inline-flex items-center gap-1.5 cursor-pointer">
+                                        <i class="fa-solid fa-sliders"></i>
+                                        <span>Atur</span>
+                                    </button>
+                                    @if($emp->hasPinConfigured())
+                                        <form action="{{ route('hrd.karyawan.reset-pin', $emp) }}" method="POST"
+                                              data-pin-confirm="true"
+                                              data-pin-tone="danger"
+                                              data-pin-title="Konfirmasi Reset PIN Karyawan"
+                                              data-pin-subtitle="PIN milik {{ $emp->name }} (NIP: {{ $emp->nip }}) akan direset sehingga pengguna harus membuat PIN 6 digit baru. Masukkan PIN HRD Anda.">
+                                            @csrf
+                                            <button type="submit"
+                                                    class="px-3 py-2 rounded-xl bg-amber-50 hover:bg-amber-100 text-amber-800 border border-amber-300 font-bold inline-flex items-center gap-1.5 cursor-pointer"
+                                                    title="Reset PIN Keamanan Karyawan">
+                                                <i class="fa-solid fa-key"></i>
+                                                <span>Reset PIN</span>
+                                            </button>
+                                        </form>
+                                    @endif
+                                </div>
                             </td>
                         </tr>
                     @empty
@@ -215,7 +241,11 @@
             </button>
         </div>
 
-        <form id="editKaryawanForm" method="POST" class="p-6 space-y-4 overflow-y-auto text-xs">
+        <form id="editKaryawanForm" method="POST"
+              data-pin-confirm="true"
+              data-pin-title="Konfirmasi Perubahan Data Karyawan"
+              data-pin-subtitle="Masukkan 6 digit PIN keamanan HRD Anda untuk menyimpan perubahan role, identitas, penempatan, jadwal, atau kuota cuti karyawan."
+              class="p-6 space-y-4 overflow-y-auto text-xs">
             @csrf
             @method('PUT')
 
@@ -226,7 +256,7 @@
                 </div>
                 <div>
                     <label class="block font-bold text-slate-700 dark:text-slate-200 mb-1">NIP / NIK Pegawai</label>
-                    <input type="text" name="nip" id="m_nip" class="w-full px-3 py-2.5 rounded-xl bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-700">
+                    <input type="text" name="nip" id="m_nip" required class="w-full px-3 py-2.5 rounded-xl bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-700">
                 </div>
                 <div>
                     <label class="block font-bold text-slate-700 dark:text-slate-200 mb-1">Jenis Kelamin</label>
@@ -252,9 +282,18 @@
                         @endforeach
                     </select>
                 </div>
-                <div class="sm:col-span-2">
-                    <label class="block font-bold text-slate-700 dark:text-slate-200 mb-1">Bagian / Jabatan (Job Title)</label>
+                <div>
+                    <label class="block font-bold text-slate-700 dark:text-slate-200 mb-1">Bagian / Jabatan Utama</label>
                     <select name="job_title" id="m_job_title" required class="w-full px-3 py-2.5 rounded-xl bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-700">
+                        @foreach($jobTitles as $jobOption)
+                            <option value="{{ $jobOption }}">{{ $jobOption }}</option>
+                        @endforeach
+                    </select>
+                </div>
+                <div>
+                    <label class="block font-bold text-slate-700 dark:text-slate-200 mb-1">Jabatan Kedua / Rangkap (Opsional)</label>
+                    <select name="secondary_job_title" id="m_secondary_job_title" class="w-full px-3 py-2.5 rounded-xl bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-700">
+                        <option value="">-- Tidak Ada Jabatan Kedua --</option>
                         @foreach($jobTitles as $jobOption)
                             <option value="{{ $jobOption }}">{{ $jobOption }}</option>
                         @endforeach
@@ -328,6 +367,7 @@
         document.getElementById('m_role_id').value = emp.role_id || '';
         document.getElementById('m_station_id').value = emp.station_id || '';
         document.getElementById('m_job_title').value = emp.job_title || '';
+        document.getElementById('m_secondary_job_title').value = emp.secondary_job_title || '';
         document.getElementById('m_schedule_type').value = emp.schedule_type || 'normal';
         document.getElementById('m_shift_choice').value = shiftChoice || 'pagi';
         document.getElementById('m_sisa_lalu').value = emp.sisa_cuti_tahun_lalu ?? 0;

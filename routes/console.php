@@ -12,12 +12,12 @@ Artisan::command('inspire', function () {
     $this->comment(Inspiring::quote());
 })->purpose('Display an inspiring quote');
 
-Artisan::command('user:make-hrd {email} {--verify : Tandai email pengguna sekaligus terverifikasi}', function (string $email) {
-    $normalized = strtolower(trim($email));
-    $user = User::where('email', $normalized)->first();
+Artisan::command('user:make-hrd {nip}', function (string $nip) {
+    $normalized = trim($nip);
+    $user = User::where('nip', $normalized)->first();
 
     if (! $user) {
-        $this->error("Pengguna dengan email {$normalized} tidak ditemukan.");
+        $this->error("Pengguna dengan NIP {$normalized} tidak ditemukan.");
 
         return 1;
     }
@@ -29,17 +29,11 @@ Artisan::command('user:make-hrd {email} {--verify : Tandai email pengguna sekali
         return 1;
     }
 
-    $attributes = ['role_id' => $hrdRole->id, 'is_active' => true];
-    if ($this->option('verify') && ! $user->hasVerifiedEmail()) {
-        $attributes['email_verified_at'] = now();
-    }
-
-    $user->update($attributes);
-    $verifiedNote = $user->hasVerifiedEmail() ? ' (email terverifikasi)' : ' (belum verifikasi email)';
-    $this->info("Akun {$user->name} ({$user->email}) berhasil ditetapkan sebagai Staff HRD{$verifiedNote}.");
+    $user->update(['role_id' => $hrdRole->id, 'is_active' => true]);
+    $this->info("Akun {$user->name} (NIP: {$user->nip}) berhasil ditetapkan sebagai Staff HRD.");
 
     return 0;
-})->purpose('Tetapkan role Staff HRD pada pengguna terdaftar berdasarkan email');
+})->purpose('Tetapkan role Staff HRD pada pengguna terdaftar berdasarkan NIP');
 
 Artisan::command('cuti:reset-tahunan {--year=}', function (CutiService $cutiService) {
     $yearOption = $this->option('year');

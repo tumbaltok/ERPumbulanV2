@@ -19,6 +19,7 @@ return new class extends Migration
             $table->unsignedInteger('total_hari');
             $table->boolean('tunjangan_cuti')->nullable();
             $table->text('alasan_cuti');
+            $table->string('no_telp', 30)->nullable();
             $table->string('status', 40)->default('menunggu_upload_ttd')->index();
             $table->string('scan_dokumen_path')->nullable();
             $table->string('scan_dokumen_original_name')->nullable();

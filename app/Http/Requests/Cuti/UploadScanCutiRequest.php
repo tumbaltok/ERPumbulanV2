@@ -2,10 +2,14 @@
 
 namespace App\Http\Requests\Cuti;
 
+use App\Http\Requests\Concerns\ValidatesSecurityPin;
 use Illuminate\Foundation\Http\FormRequest;
+use Illuminate\Validation\Validator;
 
 class UploadScanCutiRequest extends FormRequest
 {
+    use ValidatesSecurityPin;
+
     public function authorize(): bool
     {
         return $this->user() !== null;
@@ -13,18 +17,31 @@ class UploadScanCutiRequest extends FormRequest
 
     public function rules(): array
     {
-        return [
-            'scan_dokumen' => ['required', 'file', 'mimes:pdf,jpg,jpeg,png', 'max:5120'],
-        ];
+        return array_merge(
+            [
+                'scan_dokumen' => ['required', 'file', 'mimes:pdf,jpg,jpeg,png', 'max:5120'],
+            ],
+            $this->securityPinRules()
+        );
     }
 
     public function messages(): array
     {
-        return [
-            'scan_dokumen.required' => 'Silakan pilih file hasil scan formulir cuti yang telah ditandatangani atasan.',
-            'scan_dokumen.file' => 'File hasil scan yang diunggah tidak valid.',
-            'scan_dokumen.mimes' => 'Format file harus berupa PDF, JPG, JPEG, atau PNG.',
-            'scan_dokumen.max' => 'Ukuran file scan maksimal 5 MB.',
-        ];
+        return array_merge(
+            [
+                'scan_dokumen.required' => 'Silakan pilih file hasil scan formulir cuti yang telah ditandatangani atasan.',
+                'scan_dokumen.file' => 'File hasil scan yang diunggah tidak valid.',
+                'scan_dokumen.mimes' => 'Format file harus berupa PDF, JPG, JPEG, atau PNG.',
+                'scan_dokumen.max' => 'Ukuran file scan maksimal 5 MB.',
+            ],
+            $this->securityPinMessages()
+        );
+    }
+
+    public function withValidator(Validator $validator): void
+    {
+        $validator->after(function (Validator $validator): void {
+            $this->validateUserSecurityPin($validator);
+        });
     }
 }

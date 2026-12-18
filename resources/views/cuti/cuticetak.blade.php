@@ -276,7 +276,7 @@
                         <tr>
                             <td>Bagian</td>
                             <td>:</td>
-                            <td><span class="dots-line" style="width: 100%;">{{ $pengajuan->user->job_title ?? '-' }}</span></td>
+                            <td><span class="dots-line" style="width: 100%;">{{ $pengajuan->user->display_job_title ?: '-' }}</span></td>
                         </tr>
                         <tr>
                             <td>TMT Bekerja</td>
@@ -408,7 +408,7 @@
                             </tr>
                             <tr>
                                 <td colspan="5" style="padding-top: 14px; text-align: right; padding-right: 25px;">
-                                    Email yang bisa dihubungi : <span class="dots-line" style="width: 45%; display: inline-block; text-align: left;">{{ $pengajuan->user->email }}</span>
+                                    Nomor yang bisa dihubungi : <span class="dots-line" style="width: 45%; display: inline-block; text-align: left;">{{ $pengajuan->no_telp ?: '-' }}</span>
                                 </td>
                             </tr>
                         </table>
@@ -488,7 +488,7 @@
                                     <div style="height: 58px;"></div>
                                     <span class="ttd-line">{{ $pengajuan->user->name }}</span>
                                     <div style="font-weight: normal; font-size: 9.5pt; margin-top: 4px;">
-                                        {{ $pengajuan->user->job_title ?? ($pengajuan->user->role->role_name ?? 'Karyawan') }}
+                                        {{ $pengajuan->user->display_job_title ?: ($pengajuan->user->role->role_name ?? 'Karyawan') }}
                                     </div>
                                 </td>
 

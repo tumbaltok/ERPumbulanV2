@@ -485,7 +485,7 @@
                             class="flex items-center gap-2.5 pl-3.5 pr-2 py-1.5 rounded-2xl bg-slate-100/80 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 hover:border-sky-300 transition-all cursor-pointer">
                         <div class="hidden sm:block text-right">
                             <p class="text-xs font-bold text-slate-800 dark:text-slate-100 leading-tight max-w-[140px] truncate">{{ $authUser->name }}</p>
-                            <p class="text-[10px] font-semibold text-sky-600 dark:text-sky-400 leading-tight max-w-[140px] truncate">{{ $authUser->job_title ?: ($authUser->role->role_name ?? 'Karyawan') }}</p>
+                            <p class="text-[10px] font-semibold text-sky-600 dark:text-sky-400 leading-tight max-w-[140px] truncate">{{ $authUser->display_job_title ?: ($authUser->role->role_name ?? 'Karyawan') }}</p>
                         </div>
                         <x-user-avatar :user="$authUser" size="sm" />
                     </button>
@@ -494,7 +494,7 @@
                          class="hidden absolute right-0 mt-2 w-56 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded-2xl shadow-2xl overflow-hidden z-50 py-1.5 text-xs">
                         <div class="px-4 py-2 border-b border-slate-100 dark:border-slate-800">
                             <p class="font-bold text-slate-800 dark:text-slate-100 truncate">{{ $authUser->name }}</p>
-                            <p class="text-[11px] text-slate-400 truncate">{{ $authUser->job_title ?? ($authUser->role->role_name ?? 'Karyawan') }}</p>
+                            <p class="text-[11px] text-slate-400 truncate">{{ $authUser->display_job_title ?: ($authUser->role->role_name ?? 'Karyawan') }}</p>
                         </div>
                         <a href="{{ route('profile.edit') }}"
                            class="flex items-center gap-2.5 px-4 py-2.5 text-slate-700 dark:text-slate-200 hover:bg-sky-50 dark:hover:bg-slate-800 font-semibold">
@@ -650,5 +650,6 @@
         setInterval(updateHeaderClock, 1000);
     </script>
     @stack('scripts')
+    @include('partials.pin-confirm-modal')
 </body>
 </html>

@@ -28,6 +28,7 @@ class PengajuanCuti extends Model
         'total_hari',
         'tunjangan_cuti',
         'alasan_cuti',
+        'no_telp',
         'status',
         'scan_dokumen_path',
         'scan_dokumen_original_name',

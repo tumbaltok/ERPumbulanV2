@@ -26,7 +26,7 @@ class ProfileController extends Controller
     public function edit(): View
     {
         /** @var User $user */
-        $user = Auth::user()->load(['role', 'station']);
+        $user = Auth::user()->load(['role', 'station', 'userPin']);
         $this->cutiService->ensureCurrentYearQuota($user);
         $daftarStasiun = Station::orderBy('type')->orderBy('name')->get();
 
@@ -40,9 +40,9 @@ class ProfileController extends Controller
 
         $adminWhatsappDisplay = AppSetting::adminWhatsappRaw();
         $waMessage = sprintf(
-            'Halo Admin PT META Adhya Tirta Umbulan, saya %s (%s) ingin mengajukan perubahan/perbaikan data profil kepegawaian.',
+            'Halo Admin PT META Adhya Tirta Umbulan, saya %s (NIP: %s) ingin mengajukan perubahan/perbaikan data profil kepegawaian atau reset PIN.',
             $user->name,
-            $user->nip ?: $user->email
+            $user->nip
         );
         $adminWhatsappUrl = AppSetting::adminWhatsappUrl($waMessage);
 

@@ -12,7 +12,7 @@
             </nav>
             <h1 class="text-xl sm:text-2xl font-black text-slate-800 dark:text-slate-100">Manajemen Penempatan / Lokasi Kerja</h1>
             <p class="text-xs sm:text-sm text-slate-500 dark:text-slate-400">
-                Tambah cabang/kantor baru, perbarui lokasi yang berpindah, atau hapus lokasi kerja. Perubahan otomatis tersinkron ke form <strong>Register</strong>, <strong>Profil</strong>, dan data karyawan.
+                Tambah cabang/kantor baru, perbarui lokasi yang berpindah, atau hapus lokasi kerja. Perubahan otomatis tersinkron ke <strong>Profil</strong> dan pengelolaan data karyawan.
             </p>
         </div>
 
@@ -51,7 +51,11 @@
                 <span>Tambah Lokasi / Cabang Baru</span>
             </h2>
 
-            <form action="{{ route('hrd.stations.store') }}" method="POST" class="space-y-4 text-xs">
+            <form action="{{ route('hrd.stations.store') }}" method="POST"
+                  data-pin-confirm="true"
+                  data-pin-title="Konfirmasi Tambah Lokasi Kerja"
+                  data-pin-subtitle="Masukkan 6 digit PIN keamanan akun HRD Anda untuk menambahkan lokasi penempatan kerja baru."
+                  class="space-y-4 text-xs">
                 @csrf
                 <div>
                     <label for="kode_stasiun" class="block font-bold text-slate-700 dark:text-slate-200 mb-1.5">
@@ -106,7 +110,7 @@
             <div class="px-6 py-4 border-b border-slate-100 dark:border-slate-700 flex items-center justify-between">
                 <h2 class="text-sm font-black text-slate-800 dark:text-slate-100">Daftar Penempatan Kerja Aktif</h2>
                 <span class="text-xs font-bold px-2.5 py-1 rounded-full bg-sky-50 text-sky-700 dark:bg-sky-950/40 dark:text-sky-300">
-                    Sinkron Otomatis ke Register
+                    Sinkron Otomatis Sistem
                 </span>
             </div>
 
@@ -162,7 +166,10 @@
                                             Edit
                                         </button>
                                         <form action="{{ route('hrd.stations.destroy', $station) }}" method="POST"
-                                              onsubmit="return confirm('Hapus penempatan kerja {{ addslashes($station->name) }}? Lokasi yang dihapus tidak akan muncul lagi di halaman Register.')">
+                                              data-pin-confirm="true"
+                                              data-pin-tone="danger"
+                                              data-pin-title="Konfirmasi Hapus Lokasi Kerja"
+                                              data-pin-subtitle="Penempatan kerja {{ $station->name }} akan dihapus permanen. Masukkan 6 digit PIN keamanan HRD untuk melanjutkan.">
                                             @csrf
                                             @method('DELETE')
                                             <button type="submit"
@@ -194,7 +201,11 @@
             <h3 class="text-sm font-black text-slate-800 dark:text-slate-100">Edit Penempatan / Lokasi Kerja</h3>
             <button type="button" onclick="closeStationModal()" class="text-slate-400 hover:text-rose-600 cursor-pointer"><i class="fa-solid fa-xmark"></i></button>
         </div>
-        <form id="editStationForm" method="POST" class="p-6 space-y-4 text-xs">
+        <form id="editStationForm" method="POST"
+              data-pin-confirm="true"
+              data-pin-title="Konfirmasi Perubahan Lokasi Kerja"
+              data-pin-subtitle="Masukkan 6 digit PIN keamanan akun HRD Anda untuk menyimpan perubahan lokasi kerja."
+              class="p-6 space-y-4 text-xs">
             @csrf
             @method('PUT')
             <div>

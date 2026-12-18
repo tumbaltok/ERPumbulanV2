@@ -9,6 +9,7 @@ use App\Models\Station;
 use App\Models\User;
 use App\Services\CutiService;
 use App\Services\ScheduleService;
+use App\Services\SecurityPinService;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
@@ -20,7 +21,8 @@ class HrdKaryawanController extends Controller
 {
     public function __construct(
         protected ScheduleService $scheduleService,
-        protected CutiService $cutiService
+        protected CutiService $cutiService,
+        protected SecurityPinService $securityPinService
     ) {
     }
 
@@ -33,16 +35,11 @@ class HrdKaryawanController extends Controller
         $stationFilter = (string) $request->query('station_id', 'all');
         $scheduleFilter = (string) $request->query('schedule_type', 'all');
 
-        $query = User::with(['role', 'station'])
+        $query = User::with(['role', 'station', 'userPin'])
             ->orderBy('name');
 
         if ($search !== '') {
-            $query->where(function ($q) use ($search): void {
-                $q->where('name', 'like', "%{$search}%")
-                    ->orWhere('email', 'like', "%{$search}%")
-                    ->orWhere('nip', 'like', "%{$search}%")
-                    ->orWhere('job_title', 'like', "%{$search}%");
-            });
+            $query->searchIdentity($search);
         }
 
         if ($roleFilter !== 'all' && $roleFilter !== '') {
@@ -150,11 +147,12 @@ class HrdKaryawanController extends Controller
     {
         $validated = $request->validate([
             'name' => ['sometimes', 'required', 'string', 'max:255'],
-            'nip' => ['sometimes', 'nullable', 'string', 'max:50', Rule::unique('users', 'nip')->ignore($karyawan->id)],
+            'nip' => ['sometimes', 'required', 'string', 'max:50', Rule::unique('users', 'nip')->ignore($karyawan->id)],
             'gender' => ['sometimes', 'required', Rule::in(['Laki-laki', 'Perempuan'])],
             'role_id' => ['required', 'exists:roles,id'],
             'station_id' => ['nullable', 'exists:stations,id'],
             'job_title' => ['required', 'string', 'max:150', Rule::in(User::allJobTitles())],
+            'secondary_job_title' => ['nullable', 'string', 'max:150', Rule::in(User::allJobTitles()), 'different:job_title'],
             'schedule_type' => ['required', Rule::in([User::SCHEDULE_NORMAL, User::SCHEDULE_ROSTER])],
             'current_shift_choice' => ['nullable', 'required_if:schedule_type,roster', Rule::in(['pagi', 'malam', 'libur'])],
             'sisa_cuti_tahun_lalu' => ['required', 'integer', 'min:0', 'max:60'],
@@ -162,6 +160,7 @@ class HrdKaryawanController extends Controller
             'sisa_cuti_tahun_berjalan' => ['required', 'integer', 'min:0', 'max:60'],
             'is_active' => ['nullable', 'boolean'],
         ], [
+            'secondary_job_title.different' => 'Jabatan kedua harus berbeda dari jabatan utama.',
             'current_shift_choice.required_if' => 'Shift minggu ini (Pagi / Malam / Libur) wajib dipilih untuk jadwal Roster.',
         ]);
 
@@ -188,10 +187,19 @@ class HrdKaryawanController extends Controller
             /** @var User $lockedUser */
             $lockedUser = User::whereKey($karyawan->id)->lockForUpdate()->firstOrFail();
 
+            $secondaryJob = $request->has('secondary_job_title')
+                ? (filled($validated['secondary_job_title'] ?? null) ? trim((string) $validated['secondary_job_title']) : null)
+                : $lockedUser->secondary_job_title;
+
+            if ($secondaryJob === $validated['job_title']) {
+                $secondaryJob = null;
+            }
+
             $lockedPayload = [
                 'role_id' => (int) $validated['role_id'],
                 'station_id' => ! empty($validated['station_id']) ? (int) $validated['station_id'] : null,
                 'job_title' => $validated['job_title'],
+                'secondary_job_title' => $secondaryJob,
                 'schedule_type' => $validated['schedule_type'],
                 'normal_work_days' => $isRoster ? null : ['Mon', 'Tue', 'Wed', 'Thu', 'Fri'],
                 'normal_check_in' => $isRoster ? null : '07:00:00',
@@ -208,7 +216,7 @@ class HrdKaryawanController extends Controller
                 $lockedPayload['name'] = trim((string) $validated['name']);
             }
             if (array_key_exists('nip', $validated)) {
-                $lockedPayload['nip'] = ! empty($validated['nip']) ? trim((string) $validated['nip']) : null;
+                $lockedPayload['nip'] = trim((string) $validated['nip']);
             }
             if (array_key_exists('gender', $validated)) {
                 $lockedPayload['gender'] = $validated['gender'];
@@ -220,5 +228,12 @@ class HrdKaryawanController extends Controller
         });
 
         return back()->with('success', "Data profil, jadwal kerja, role, dan kuota cuti {$karyawan->name} berhasil diperbarui.");
+    }
+
+    public function resetPin(User $karyawan): RedirectResponse
+    {
+        $this->securityPinService->resetPinByAdmin($karyawan);
+
+        return back()->with('success', "PIN keamanan milik {$karyawan->name} (NIP: {$karyawan->nip}) berhasil direset. Pengguna diminta membuat PIN 6 digit baru saat akses berikutnya.");
     }
 }

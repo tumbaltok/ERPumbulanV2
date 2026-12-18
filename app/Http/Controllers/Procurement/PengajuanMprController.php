@@ -4,6 +4,7 @@ namespace App\Http\Controllers\Procurement;
 
 use App\Http\Requests\Procurement\StoreMprRequest;
 use App\Http\Requests\Procurement\UploadScanProcurementRequest;
+use App\Http\Requests\Security\ConfirmSecurityPinRequest;
 use App\Models\PengajuanMpr;
 use App\Models\Procurement;
 use App\Models\User;
@@ -281,7 +282,7 @@ class PengajuanMprController extends BaseProcurementController
         );
     }
 
-    public function destroy(PengajuanMpr $mpr): RedirectResponse
+    public function destroy(ConfirmSecurityPinRequest $request, PengajuanMpr $mpr): RedirectResponse
     {
         return $this->handleDestroy($mpr, 'mpr.index');
     }
@@ -334,7 +335,7 @@ class PengajuanMprController extends BaseProcurementController
     private function resolveDefaultDepartment(User $user): string
     {
         if ($user->station && str_contains(strtolower((string) $user->station->name), 'kantor')) {
-            return $user->job_title ?: 'Operation';
+            return $user->display_job_title ?: 'Operation';
         }
 
         return 'Operation';

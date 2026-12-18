@@ -44,7 +44,11 @@
                 </div>
             </div>
 
-            <form action="{{ $formAction }}" method="POST" enctype="multipart/form-data" class="p-6 sm:p-8 space-y-6">
+            <form action="{{ $formAction }}" method="POST" enctype="multipart/form-data"
+                  data-pin-confirm="true"
+                  data-pin-title="{{ $isEdit ? 'Konfirmasi Perubahan Pengajuan MPR' : 'Konfirmasi Pengajuan MPR Baru' }}"
+                  data-pin-subtitle="Masukkan 6 digit PIN keamanan akun Anda untuk menyimpan formulir MPR ini."
+                  class="p-6 sm:p-8 space-y-6">
                 @csrf
                 @if($isEdit)
                     @method('PUT')
@@ -286,7 +290,7 @@
             </span>
             <div>
                 <h3 class="text-base font-extrabold text-slate-800 dark:text-slate-100">{{ $user->name }}</h3>
-                <p class="text-xs text-slate-500">{{ $user->job_title }} • {{ $user->station->name ?? '-' }}</p>
+                <p class="text-xs text-slate-500">{{ $user->display_job_title ?: '-' }} • {{ $user->station->name ?? '-' }}</p>
             </div>
         </div>
 

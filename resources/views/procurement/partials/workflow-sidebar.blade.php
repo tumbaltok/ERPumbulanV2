@@ -17,7 +17,11 @@
                 </div>
             </div>
 
-            <form action="{{ $uploadRoute }}" method="POST" enctype="multipart/form-data" class="space-y-4">
+            <form action="{{ $uploadRoute }}" method="POST" enctype="multipart/form-data"
+                  data-pin-confirm="true"
+                  data-pin-title="Konfirmasi Pengiriman {{ $typeCode }} ke HRD"
+                  data-pin-subtitle="Masukkan 6 digit PIN keamanan akun Anda untuk mengunggah scan dan mengajukan {{ $typeCode }} ke HRD."
+                  class="space-y-4">
                 @csrf
                 <div>
                     <label for="scan_dokumen" class="block text-xs font-bold text-slate-700 dark:text-slate-200 mb-2">
@@ -43,7 +47,12 @@
             </form>
 
             @if($item->canEdit())
-                <form action="{{ $destroyRoute }}" method="POST" onsubmit="return confirm('Batalkan dan hapus pengajuan {{ $typeCode }} ini?')" class="pt-3 border-t border-slate-100 dark:border-slate-700 text-center">
+                <form action="{{ $destroyRoute }}" method="POST"
+                      data-pin-confirm="true"
+                      data-pin-tone="danger"
+                      data-pin-title="Konfirmasi Batalkan Pengajuan {{ $typeCode }}"
+                      data-pin-subtitle="Pengajuan {{ $typeCode }} ini akan dibatalkan dan dihapus permanen. Masukkan 6 digit PIN keamanan untuk melanjutkan."
+                      class="pt-3 border-t border-slate-100 dark:border-slate-700 text-center">
                     @csrf
                     @method('DELETE')
                     <button type="submit" class="text-xs font-bold text-rose-600 hover:text-rose-700 cursor-pointer">

@@ -1,7 +1,9 @@
 <?php
 
 use App\Http\Middleware\CheckRole;
+use App\Http\Middleware\EnsureSecuritySetupCompleted;
 use App\Http\Middleware\PreventBackHistory;
+use App\Http\Middleware\VerifySecurityPin;
 use Illuminate\Foundation\Application;
 use Illuminate\Foundation\Configuration\Exceptions;
 use Illuminate\Foundation\Configuration\Middleware;
@@ -17,6 +19,8 @@ return Application::configure(basePath: dirname(__DIR__))
         $middleware->alias([
             'role' => CheckRole::class,
             'prevent-back-history' => PreventBackHistory::class,
+            'security.ready' => EnsureSecuritySetupCompleted::class,
+            'pin.confirm' => VerifySecurityPin::class,
         ]);
     })
     ->withExceptions(function (Exceptions $exceptions): void {

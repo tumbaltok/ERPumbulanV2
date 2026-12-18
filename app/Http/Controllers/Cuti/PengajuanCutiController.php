@@ -5,6 +5,7 @@ namespace App\Http\Controllers\Cuti;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\Cuti\StorePengajuanCutiRequest;
 use App\Http\Requests\Cuti\UploadScanCutiRequest;
+use App\Http\Requests\Security\ConfirmSecurityPinRequest;
 use App\Models\JenisCuti;
 use App\Models\PengajuanCuti;
 use App\Models\Role;
@@ -114,6 +115,7 @@ class PengajuanCutiController extends Controller
                     'total_hari' => $totalHari,
                     'tunjangan_cuti' => array_key_exists('tunjangan_cuti', $validated) ? (bool) $validated['tunjangan_cuti'] : null,
                     'alasan_cuti' => $validated['alasan_cuti'],
+                    'no_telp' => trim((string) $validated['no_telp']),
                     'status' => $statusAwal,
                 ]);
             });
@@ -209,6 +211,7 @@ class PengajuanCutiController extends Controller
                     'tanggal_selesai' => $selesai->toDateString(),
                     'total_hari' => $totalHari,
                     'alasan_cuti' => $validated['alasan_cuti'],
+                    'no_telp' => trim((string) $validated['no_telp']),
                     'status' => $wasRejected
                         ? PengajuanCuti::STATUS_REJECTED
                         : ($validated['submit_action'] ?? PengajuanCuti::STATUS_MENUNGGU_UPLOAD_TTD),
@@ -389,7 +392,7 @@ class PengajuanCutiController extends Controller
         return response()->json($subs);
     }
 
-    public function destroy(PengajuanCuti $pengajuan): RedirectResponse
+    public function destroy(ConfirmSecurityPinRequest $request, PengajuanCuti $pengajuan): RedirectResponse
     {
         /** @var User $user */
         $user = Auth::user();

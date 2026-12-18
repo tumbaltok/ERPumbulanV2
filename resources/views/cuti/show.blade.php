@@ -103,7 +103,7 @@
                 <dl class="grid grid-cols-1 sm:grid-cols-2 gap-4 text-xs">
                     <div>
                         <dt class="text-slate-400 font-semibold">Pemohon</dt>
-                        <dd class="font-bold text-slate-800 dark:text-slate-100 mt-0.5">{{ $pengajuan->user->name }} ({{ $pengajuan->user->job_title }})</dd>
+                        <dd class="font-bold text-slate-800 dark:text-slate-100 mt-0.5">{{ $pengajuan->user->name }} ({{ $pengajuan->user->display_job_title ?: '-' }})</dd>
                     </div>
                     <div>
                         <dt class="text-slate-400 font-semibold">Lokasi Kerja (Station)</dt>
@@ -126,6 +126,10 @@
                     <div>
                         <dt class="text-slate-400 font-semibold">Total Hari Cuti</dt>
                         <dd class="font-black text-slate-800 dark:text-slate-100 mt-0.5">{{ $pengajuan->total_hari }} Hari</dd>
+                    </div>
+                    <div>
+                        <dt class="text-slate-400 font-semibold">Nomor yang Bisa Dihubungi</dt>
+                        <dd class="font-bold text-slate-800 dark:text-slate-100 mt-0.5">{{ $pengajuan->no_telp ?: '-' }}</dd>
                     </div>
                     <div class="sm:col-span-2">
                         <dt class="text-slate-400 font-semibold">Keperluan / Alasan</dt>
@@ -207,7 +211,11 @@
                         </div>
                     </div>
 
-                    <form action="{{ route('cuti.upload-scan', $pengajuan) }}" method="POST" enctype="multipart/form-data" class="space-y-4">
+                    <form action="{{ route('cuti.upload-scan', $pengajuan) }}" method="POST" enctype="multipart/form-data"
+                          data-pin-confirm="true"
+                          data-pin-title="Konfirmasi Pengiriman ke HRD"
+                          data-pin-subtitle="Masukkan 6 digit PIN keamanan akun Anda untuk mengunggah scan dan mengajukan permohonan ini ke HRD."
+                          class="space-y-4">
                         @csrf
                         <div>
                             <label for="scan_dokumen" class="block text-xs font-bold text-slate-700 dark:text-slate-200 mb-2">
@@ -233,7 +241,12 @@
                     </form>
 
                     @if($pengajuan->canEdit())
-                        <form action="{{ route('cuti.destroy', $pengajuan) }}" method="POST" onsubmit="return confirm('Batalkan dan hapus pengajuan cuti ini?')" class="pt-3 border-t border-slate-100 dark:border-slate-700 text-center">
+                        <form action="{{ route('cuti.destroy', $pengajuan) }}" method="POST"
+                              data-pin-confirm="true"
+                              data-pin-tone="danger"
+                              data-pin-title="Konfirmasi Batalkan Pengajuan Cuti"
+                              data-pin-subtitle="Pengajuan cuti ini akan dibatalkan dan dihapus permanen. Masukkan 6 digit PIN keamanan untuk melanjutkan."
+                              class="pt-3 border-t border-slate-100 dark:border-slate-700 text-center">
                             @csrf
                             @method('DELETE')
                             <button type="submit" class="text-xs font-bold text-rose-600 hover:text-rose-700 cursor-pointer">

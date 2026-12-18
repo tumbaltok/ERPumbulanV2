@@ -6,6 +6,7 @@
     $selectedMulai = old('tanggal_mulai', $isEdit ? optional($pengajuan->tanggal_mulai)->format('Y-m-d') : null);
     $selectedSelesai = old('tanggal_selesai', $isEdit ? optional($pengajuan->tanggal_selesai)->format('Y-m-d') : null);
     $selectedAlasan = old('alasan_cuti', $isEdit ? $pengajuan->alasan_cuti : null);
+    $selectedNoTelp = old('no_telp', $isEdit ? $pengajuan->no_telp : null);
 
     $jenisJson = $jenisCutis->map(function ($j) {
         return [
@@ -46,7 +47,11 @@
                 </div>
             </div>
 
-            <form id="formCuti" action="{{ $actionUrl }}" method="POST" class="p-6 sm:p-8 space-y-6">
+            <form id="formCuti" action="{{ $actionUrl }}" method="POST"
+                  data-pin-confirm="true"
+                  data-pin-title="{{ $isEdit ? 'Konfirmasi Perubahan Pengajuan Cuti' : 'Konfirmasi Pengajuan Cuti Baru' }}"
+                  data-pin-subtitle="Masukkan 6 digit PIN keamanan akun Anda untuk menyimpan pengajuan cuti/ijin ini."
+                  class="p-6 sm:p-8 space-y-6">
                 @csrf
                 @if($isEdit)
                     @method('PUT')
@@ -162,6 +167,24 @@
                         <textarea name="alasan_cuti" id="alasan_cuti" rows="3" required
                                   class="w-full px-4 py-3 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded-2xl text-slate-800 dark:text-slate-100 text-sm focus:outline-none focus:ring-2 focus:ring-sky-500/20 focus:border-sky-500"
                                   placeholder="Tuliskan keperluan cuti / ijin secara jelas untuk dicantumkan pada formulir cetak...">{{ $selectedAlasan }}</textarea>
+                    </div>
+
+                    <div>
+                        <label for="no_telp" class="block text-xs sm:text-sm font-bold text-slate-700 dark:text-slate-200 mb-2">
+                            Nomor Telepon / HP yang Bisa Dihubungi <span class="text-rose-500">*</span>
+                        </label>
+                        <input type="tel"
+                               name="no_telp"
+                               id="no_telp"
+                               value="{{ $selectedNoTelp }}"
+                               required
+                               minlength="8"
+                               maxlength="25"
+                               placeholder="Contoh: 081234567890"
+                               class="w-full px-4 py-3 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded-2xl text-slate-800 dark:text-slate-100 text-sm focus:outline-none focus:ring-2 focus:ring-sky-500/20 focus:border-sky-500">
+                        <p class="text-[11px] text-slate-500 dark:text-slate-400 mt-1">
+                            Nomor ini akan dicantumkan pada formulir cetak cuti agar dapat dihubungi selama masa cuti/ijin.
+                        </p>
                     </div>
                 </div>
 
