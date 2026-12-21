@@ -81,7 +81,7 @@
                         <div class="p-2.5 rounded-xl bg-white/5 border border-white/10">
                             <span class="text-[9px] text-cyan-200/80 uppercase tracking-wider block font-semibold">Keamanan</span>
                             <span class="text-xs sm:text-sm font-black text-white font-mono">PIN 6 Digit</span>
-                            <span class="text-[9px] text-white/60 block">Otentikasi NIP</span>
+                            <span class="text-[9px] text-white/60 block">Otentikasi NIK</span>
                         </div>
                         <div class="p-2.5 rounded-xl bg-white/5 border border-white/10">
                             <span class="text-[9px] text-cyan-200/80 uppercase tracking-wider block font-semibold">Validasi</span>
@@ -110,13 +110,13 @@
                 </h1>
 
                 <p class="text-cyan-100/85 text-xs lg:text-sm leading-relaxed mb-4">
-                    Masuk menggunakan NIP terdaftar untuk mengelola pengajuan cuti/ijin, pengajuan CAR &amp; MPR, hingga validasi HRD dengan konfirmasi PIN keamanan 6 digit.
+                    Masuk menggunakan NIK terdaftar untuk mengelola pengajuan cuti/ijin, pengajuan CAR &amp; MPR, hingga validasi HRD dengan konfirmasi PIN keamanan 6 digit.
                 </p>
 
                 <div class="w-full space-y-2">
                     <div class="flex items-center gap-2.5 bg-white/5 backdrop-blur-sm px-3 py-2 rounded-xl border border-white/10">
                         <i class="fa-solid fa-key text-cyan-300 text-xs shrink-0"></i>
-                        <span class="text-[11px] font-medium text-cyan-100">Login Berbasis NIP &amp; Verifikasi PIN Keamanan 6 Digit</span>
+                        <span class="text-[11px] font-medium text-cyan-100">Login Berbasis NIK &amp; Verifikasi PIN Keamanan 6 Digit</span>
                     </div>
                     <div class="flex items-center gap-2.5 bg-white/5 backdrop-blur-sm px-3 py-2 rounded-xl border border-white/10">
                         <i class="fa-solid fa-clipboard-check text-cyan-300 text-xs shrink-0"></i>
@@ -133,7 +133,7 @@
             </div>
         </div>
 
-        {{-- Sisi Kanan: Formulir Masuk NIP --}}
+        {{-- Sisi Kanan: Formulir Masuk NIK --}}
         <div class="w-full md:w-1/2 p-5 sm:p-8 md:p-10 flex flex-col justify-between bg-white">
             @if (session('success'))
                 <div class="mb-4 p-4 rounded-xl bg-emerald-50 border border-emerald-200 text-emerald-800 text-xs sm:text-sm flex items-start space-x-3 shadow-xs">
@@ -162,7 +162,7 @@
                             <i class="fa-solid fa-arrow-right-to-bracket text-[10px]"></i> Portal Otentikasi
                         </div>
                         <h2 class="text-2xl sm:text-3xl font-extrabold text-slate-800 tracking-tight">Selamat Datang</h2>
-                        <p class="text-slate-500 text-xs sm:text-sm mt-0.5">Silakan masuk menggunakan NIP &amp; kata sandi Anda.</p>
+                        <p class="text-slate-500 text-xs sm:text-sm mt-0.5">Silakan masuk menggunakan NIK &amp; kata sandi Anda.</p>
                     </div>
                 </div>
 
@@ -179,14 +179,14 @@
                     @csrf
 
                     <div class="space-y-1.5">
-                        <label for="nip" class="block text-xs font-bold text-slate-700 uppercase tracking-wider">NIP (Nomor Induk Pegawai)</label>
+                        <label for="nik" class="block text-xs font-bold text-slate-700 uppercase tracking-wider">NIK (Nomor Induk Karyawan)</label>
                         <div class="relative group">
                             <div class="absolute inset-y-0 left-0 pl-3.5 flex items-center pointer-events-none text-slate-400 group-focus-within:text-sky-600 transition-colors">
                                 <i class="fa-solid fa-id-badge text-xs"></i>
                             </div>
-                            <input type="text" id="nip" name="nip" required value="{{ old('nip') }}" autocomplete="username" autofocus
+                            <input type="text" id="nik" name="nik" required value="{{ old('nik') }}" autocomplete="username" autofocus
                                 class="block w-full pl-10 pr-4 py-3 bg-slate-50/90 border border-slate-200/90 rounded-xl text-slate-800 placeholder-slate-400 text-xs sm:text-sm transition-all focus:outline-none focus:ring-4 focus:ring-sky-500/15 focus:border-sky-500 focus:bg-white shadow-2xs"
-                                placeholder="Contoh: EMP-2024001">
+                                placeholder="Contoh: 201703004">
                         </div>
                     </div>
 
@@ -223,7 +223,7 @@
                 <div class="mt-6 p-3.5 rounded-2xl bg-slate-50 border border-slate-200/80 text-[11px] text-slate-500 flex items-start gap-2.5">
                     <i class="fa-solid fa-circle-info text-sky-600 mt-0.5 shrink-0"></i>
                     <span>
-                        Akun kepegawaian dibuat secara terpusat oleh Administrator / HRD. Hubungi Admin jika belum memiliki akses NIP atau lupa kata sandi.
+                        Akun kepegawaian dibuat secara terpusat oleh Administrator / HRD. Hubungi Admin jika belum memiliki akses NIK atau lupa kata sandi.
                     </span>
                 </div>
             </div>

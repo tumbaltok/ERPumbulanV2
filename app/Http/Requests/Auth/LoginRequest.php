@@ -14,7 +14,7 @@ class LoginRequest extends FormRequest
     public function rules(): array
     {
         return [
-            'nip' => ['required', 'string', 'max:50'],
+            'nik' => ['required', 'string', 'max:50'],
             'password' => ['required', 'string'],
         ];
     }
@@ -22,8 +22,8 @@ class LoginRequest extends FormRequest
     public function messages(): array
     {
         return [
-            'nip.required' => 'NIP wajib diisi.',
-            'nip.max' => 'NIP maksimal 50 karakter.',
+            'nik.required' => 'NIK wajib diisi.',
+            'nik.max' => 'NIK maksimal 50 karakter.',
             'password.required' => 'Kata sandi wajib diisi.',
         ];
     }

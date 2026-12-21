@@ -20,7 +20,7 @@ class UserFactory extends Factory
     public function definition(): array
     {
         return [
-            'nip' => 'EMP-' . fake()->unique()->numerify('######'),
+            'nik' => 'EMP-' . fake()->unique()->numerify('######'),
             'name' => fake()->name(),
             'password' => static::$password ??= Hash::make('password'),
             'job_title' => 'OPERATOR (Umbulan)',

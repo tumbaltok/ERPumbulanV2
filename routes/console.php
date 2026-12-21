@@ -12,12 +12,12 @@ Artisan::command('inspire', function () {
     $this->comment(Inspiring::quote());
 })->purpose('Display an inspiring quote');
 
-Artisan::command('user:make-hrd {nip}', function (string $nip) {
-    $normalized = trim($nip);
-    $user = User::where('nip', $normalized)->first();
+Artisan::command('user:make-hrd {nik}', function (string $nik) {
+    $normalized = trim($nik);
+    $user = User::where('nik', $normalized)->first();
 
     if (! $user) {
-        $this->error("Pengguna dengan NIP {$normalized} tidak ditemukan.");
+        $this->error("Pengguna dengan NIK {$normalized} tidak ditemukan.");
 
         return 1;
     }
@@ -30,10 +30,10 @@ Artisan::command('user:make-hrd {nip}', function (string $nip) {
     }
 
     $user->update(['role_id' => $hrdRole->id, 'is_active' => true]);
-    $this->info("Akun {$user->name} (NIP: {$user->nip}) berhasil ditetapkan sebagai Staff HRD.");
+    $this->info("Akun {$user->name} (NIK: {$user->nik}) berhasil ditetapkan sebagai Staff HRD.");
 
     return 0;
-})->purpose('Tetapkan role Staff HRD pada pengguna terdaftar berdasarkan NIP');
+})->purpose('Tetapkan role Staff HRD pada pengguna terdaftar berdasarkan NIK');
 
 Artisan::command('cuti:reset-tahunan {--year=}', function (CutiService $cutiService) {
     $yearOption = $this->option('year');

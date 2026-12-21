@@ -14,14 +14,14 @@ class AuthTest extends TestCase
 {
     use RefreshDatabase;
 
-    public function test_login_page_uses_nip_and_removes_register_and_demo_accounts(): void
+    public function test_login_page_uses_nik_and_removes_register_and_demo_accounts(): void
     {
         $this->get('/register')->assertNotFound();
 
         $this->get(route('login'))
             ->assertOk()
             ->assertSee('PT. META ADHYA TIRTA UMBULAN')
-            ->assertSee('NIP (Nomor Induk Pegawai)')
+            ->assertSee('NIK (Nomor Induk Karyawan)')
             ->assertDontSee('Daftar Akun Baru')
             ->assertDontSee('Akun Demo Pengujian')
             ->assertDontSee('Alamat Email');
@@ -32,15 +32,15 @@ class AuthTest extends TestCase
         $station = Station::where('kode_stasiun', 'UMBULAN')->firstOrFail();
 
         $user = User::factory()->pendingSecuritySetup()->create([
-            'nip' => 'EMP-2026001',
+            'nik' => 'EMP-2026001',
             'name' => 'Andi Kurniawan',
             'password' => Hash::make('SandiAwal123'),
             'station_id' => $station->id,
         ]);
 
-        // 1. Login dengan NIP & password awal -> wajib diarahkan ke halaman Set PIN 6 digit
+        // 1. Login dengan NIK & password awal -> wajib diarahkan ke halaman Set PIN 6 digit
         $this->post(route('login.post'), [
-            'nip' => 'EMP-2026001',
+            'nik' => 'EMP-2026001',
             'password' => 'SandiAwal123',
         ])->assertRedirect(route('security.pin.show'));
 
@@ -111,10 +111,10 @@ class AuthTest extends TestCase
 
         $this->get(route('dashboard'))->assertOk();
 
-        // Login ulang dengan NIP & sandi baru -> langsung masuk Dashboard tanpa onboarding ulang
+        // Login ulang dengan NIK & sandi baru -> langsung masuk Dashboard tanpa onboarding ulang
         $this->post(route('logout'))->assertRedirect(route('login'));
         $this->post(route('login.post'), [
-            'nip' => 'EMP-2026001',
+            'nik' => 'EMP-2026001',
             'password' => 'SandiBaruKuat99',
         ])->assertRedirect(route('dashboard'));
     }
@@ -123,10 +123,10 @@ class AuthTest extends TestCase
     {
         $this->assertSame(2, Role::count());
 
-        $yoga = User::factory()->create(['nip' => 'EMP-2024001']);
-        $budi = User::factory()->create(['nip' => 'SPV-2022001']);
-        $hrd = User::factory()->hrd()->create(['nip' => 'HRD-2023001']);
-        $inactive = User::factory()->create(['nip' => 'EMP-0000000', 'is_active' => false]);
+        $yoga = User::factory()->create(['nik' => 'EMP-2024001']);
+        $budi = User::factory()->create(['nik' => 'SPV-2022001']);
+        $hrd = User::factory()->hrd()->create(['nik' => 'HRD-2023001']);
+        $inactive = User::factory()->create(['nik' => 'EMP-0000000', 'is_active' => false]);
 
         $this->get(route('hrd.cuti.index'))->assertRedirect(route('login'));
 
@@ -144,9 +144,9 @@ class AuthTest extends TestCase
 
         \Illuminate\Support\Facades\Auth::logout();
         $this->post(route('login.post'), [
-            'nip' => $inactive->nip,
+            'nik' => $inactive->nik,
             'password' => 'password',
-        ])->assertSessionHasErrors('nip');
+        ])->assertSessionHasErrors('nik');
         $this->assertGuest();
     }
 }

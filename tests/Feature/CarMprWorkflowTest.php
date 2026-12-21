@@ -27,7 +27,7 @@ class CarMprWorkflowTest extends TestCase
         $stSurabaya = Station::where('kode_stasiun', 'MO_SBY')->firstOrFail();
 
         $this->yoga = User::factory()->create([
-            'nip' => 'EMP-2024001',
+            'nik' => 'EMP-2024001',
             'name' => 'Yoga',
             'job_title' => 'OPERATOR (Umbulan)',
             'gender' => 'Laki-laki',
@@ -35,7 +35,7 @@ class CarMprWorkflowTest extends TestCase
         ]);
 
         $this->hrd = User::factory()->hrd()->create([
-            'nip' => 'HRD-2023001',
+            'nik' => 'HRD-2023001',
             'name' => 'Siti Rahmawati',
             'gender' => 'Perempuan',
             'station_id' => $stSurabaya->id,

@@ -46,7 +46,7 @@
                             </span>
                             <div>
                                 <p class="font-bold text-emerald-300">PIN Keamanan 6 Digit Aktif</p>
-                                <p class="text-[11px] text-cyan-100/80">Sudah ditetapkan pada akun NIP Anda.</p>
+                                <p class="text-[11px] text-cyan-100/80">Sudah ditetapkan pada akun NIK Anda.</p>
                             </div>
                         </div>
                         <div class="flex items-start gap-2.5">
@@ -78,7 +78,7 @@
                         Perbarui Kata Sandi Anda
                     </h1>
                     <p class="text-xs sm:text-sm text-slate-600 mt-1.5 leading-relaxed">
-                        Akun <strong class="text-slate-800">{{ $user->name }}</strong> (<span class="font-mono font-bold text-sky-700">{{ $user->nip }}</span>) wajib mengganti kata sandi awal sebelum masuk ke Portal ERP.
+                        Akun <strong class="text-slate-800">{{ $user->name }}</strong> (<span class="font-mono font-bold text-sky-700">{{ $user->nik }}</span>) wajib mengganti kata sandi awal sebelum masuk ke Portal ERP.
                     </p>
                 </div>
 
@@ -143,7 +143,7 @@
                 </form>
 
                 <div class="pt-3 border-t border-slate-100 flex items-center justify-between text-xs text-slate-500">
-                    <span>Masuk dengan NIP berbeda?</span>
+                    <span>Masuk dengan NIK berbeda?</span>
                     <form method="POST" action="{{ route('logout') }}">
                         @csrf
                         <button type="submit" class="font-bold text-rose-600 hover:underline cursor-pointer">

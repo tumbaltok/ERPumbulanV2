@@ -13,10 +13,11 @@ return new class extends Migration
     {
         Schema::create('users', function (Blueprint $table) {
             $table->id();
-            $table->string('nip', 50)->unique();
+            $table->string('nik', 50)->unique();
             $table->string('name');
             $table->string('password');
             $table->string('job_title')->nullable();
+            $table->string('secondary_job_title')->nullable();
             $table->string('gender', 20)->default('Laki-laki');
             $table->string('avatar_path', 255)->nullable();
             $table->foreignId('role_id')->nullable()->constrained('roles')->nullOnDelete();

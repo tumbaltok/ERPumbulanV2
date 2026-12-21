@@ -58,7 +58,7 @@ class HrdLaporanController extends Controller
 
             fputcsv($handle, [
                 'Nomor Pengajuan',
-                'NIP',
+                'NIK',
                 'Nama Karyawan',
                 'Jabatan',
                 'Lokasi Kerja',
@@ -78,7 +78,7 @@ class HrdLaporanController extends Controller
             foreach ($rows as $item) {
                 fputcsv($handle, [
                     $this->sanitizeCsvCell($item->nomor_pengajuan),
-                    $this->sanitizeCsvCell($item->user?->nip ?? '-'),
+                    $this->sanitizeCsvCell($item->user?->nik ?? '-'),
                     $this->sanitizeCsvCell($item->user?->name ?? '-'),
                     $this->sanitizeCsvCell($item->user?->display_job_title ?: '-'),
                     $this->sanitizeCsvCell($item->user?->station?->name ?? '-'),
@@ -151,7 +151,7 @@ class HrdLaporanController extends Controller
                 $q->where('nomor_pengajuan', 'like', "%{$search}%")
                     ->orWhereHas('user', function ($uq) use ($search): void {
                         $uq->where('name', 'like', "%{$search}%")
-                            ->orWhere('nip', 'like', "%{$search}%");
+                            ->orWhere('nik', 'like', "%{$search}%");
                     });
             });
         }

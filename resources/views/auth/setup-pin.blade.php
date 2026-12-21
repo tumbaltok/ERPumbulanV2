@@ -76,7 +76,7 @@
                         Buat PIN Keamanan Anda
                     </h1>
                     <p class="text-xs sm:text-sm text-slate-600 mt-1.5 leading-relaxed">
-                        Halo <strong class="text-slate-800">{{ $user->name }}</strong> (<span class="font-mono font-bold text-sky-700">{{ $user->nip }}</span>), buat <strong>6 digit angka PIN</strong> untuk mengamankan profil serta setiap pengajuan Cuti, CAR, dan MPR.
+                        Halo <strong class="text-slate-800">{{ $user->name }}</strong> (<span class="font-mono font-bold text-sky-700">{{ $user->nik }}</span>), buat <strong>6 digit angka PIN</strong> untuk mengamankan profil serta setiap pengajuan Cuti, CAR, dan MPR.
                     </p>
                 </div>
 
@@ -148,7 +148,7 @@
                 </form>
 
                 <div class="pt-3 border-t border-slate-100 flex items-center justify-between text-xs text-slate-500">
-                    <span>Masuk dengan NIP berbeda?</span>
+                    <span>Masuk dengan NIK berbeda?</span>
                     <form method="POST" action="{{ route('logout') }}">
                         @csrf
                         <button type="submit" class="font-bold text-rose-600 hover:underline cursor-pointer">

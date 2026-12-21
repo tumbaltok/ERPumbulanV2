@@ -52,8 +52,8 @@
                         <dd class="font-bold text-slate-800 dark:text-slate-100 mt-0.5">{{ $item->user->name }}</dd>
                     </div>
                     <div>
-                        <dt class="text-slate-400 font-semibold">NIP / Jabatan</dt>
-                        <dd class="font-bold text-slate-800 dark:text-slate-100 mt-0.5">{{ $item->user->nip ?? '-' }} • {{ $item->user->display_job_title ?: '-' }}</dd>
+                        <dt class="text-slate-400 font-semibold">NIK / Jabatan</dt>
+                        <dd class="font-bold text-slate-800 dark:text-slate-100 mt-0.5">{{ $item->user->nik ?? '-' }} • {{ $item->user->display_job_title ?: '-' }}</dd>
                     </div>
                     <div>
                         <dt class="text-slate-400 font-semibold">Lokasi Kerja (Station)</dt>

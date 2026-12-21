@@ -4,13 +4,17 @@ namespace Tests\Feature;
 
 use App\Models\Holiday;
 use App\Models\JenisCuti;
+use App\Models\PengajuanCar;
 use App\Models\PengajuanCuti;
+use App\Models\PengajuanMpr;
 use App\Models\Role;
 use App\Models\Station;
 use App\Models\User;
+use App\Models\UserPin;
 use App\Services\CutiService;
 use App\Services\HolidayService;
 use App\Services\ScheduleService;
+use App\Services\SecurityPinService;
 use Carbon\Carbon;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\UploadedFile;
@@ -35,7 +39,7 @@ class ScheduleAndHrdAdminTest extends TestCase
         $stSurabaya = Station::where('kode_stasiun', 'MO_SBY')->firstOrFail();
 
         $this->yoga = User::factory()->create([
-            'nip' => 'EMP-2024001',
+            'nik' => 'EMP-2024001',
             'name' => 'Yoga',
             'job_title' => 'OPERATOR (Umbulan)',
             'gender' => 'Laki-laki',
@@ -43,7 +47,7 @@ class ScheduleAndHrdAdminTest extends TestCase
         ]);
 
         $this->hrd = User::factory()->hrd()->create([
-            'nip' => 'HRD-2023001',
+            'nik' => 'HRD-2023001',
             'name' => 'Siti Rahmawati',
             'gender' => 'Perempuan',
             'station_id' => $stSurabaya->id,
@@ -322,7 +326,7 @@ class ScheduleAndHrdAdminTest extends TestCase
         $this->actingAs($hrd)->get(route('hrd.holidays.index', ['year' => 2026]))->assertOk();
         $this->actingAs($hrd)->get(route('hrd.karyawan.index'))
             ->assertOk()
-            ->assertSee($yoga->nip)
+            ->assertSee($yoga->nik)
             ->assertSee('PIN Aktif')
             ->assertDontSee('Atasan Langsung');
 
@@ -626,7 +630,7 @@ class ScheduleAndHrdAdminTest extends TestCase
 
         // Profil karyawan memuat cabang baru di dropdown penempatan (read-only)
         $andi = User::factory()->create([
-            'nip' => 'EMP-MLG-01',
+            'nik' => 'EMP-MLG-01',
             'name' => 'Andi Cabang Malang',
             'station_id' => $branch->id,
         ]);
@@ -696,6 +700,7 @@ class ScheduleAndHrdAdminTest extends TestCase
             $profileResponse->assertSee('PIN Keamanan (6 Digit)');
             $profileResponse->assertSee('Foto Profil (Avatar)');
             $profileResponse->assertSee('Simpan Profil Saya');
+            $profileResponse->assertSee('Simpan PIN Baru');
             $profileResponse->assertSee('Simpan Kata Sandi Baru');
 
             // Simpan profil / avatar TANPA atau DENGAN PIN salah harus ditolak
@@ -717,7 +722,7 @@ class ScheduleAndHrdAdminTest extends TestCase
             $this->actingAs($actor)->put(route('profile.update'), [
                 'update_section' => 'avatar',
                 'name' => 'Nama Bajakan',
-                'nip' => 'HACK-999',
+                'nik' => 'HACK-999',
                 'job_title' => 'GENERAL MANAGER',
                 'gender' => $actor->gender === 'Laki-laki' ? 'Perempuan' : 'Laki-laki',
                 'station_id' => $otherStation->id,
@@ -773,28 +778,60 @@ class ScheduleAndHrdAdminTest extends TestCase
 
             $this->assertNull($afterPwd->fresh()->avatar_path);
             Storage::disk('public')->assertMissing($oldPath);
+
+            // Semua user (Karyawan & HRD) dapat ganti PIN dengan wajib memasukkan password saat ini (tanpa PIN)
+            $this->actingAs($afterPwd)->put(route('profile.update'), [
+                'update_section' => 'pin',
+                'current_password' => 'PasswordSalah',
+                'new_pin' => '654321',
+                'new_pin_confirmation' => '654321',
+            ])->assertSessionHasErrors('current_password');
+
+            $this->actingAs($afterPwd)->put(route('profile.update'), [
+                'update_section' => 'pin',
+                'current_password' => 'SandiBaru123!',
+                'new_pin' => '654321',
+                'new_pin_confirmation' => '654321',
+            ])->assertRedirect(route('profile.edit'))
+                ->assertSessionHas('success');
+
+            $pinService = app(SecurityPinService::class);
+            $this->assertFalse($pinService->verify($afterPwd->fresh(), '123456')['valid']);
+            $this->assertTrue($pinService->verify($afterPwd->fresh(), '654321')['valid']);
+
+            // Kembalikan PIN ke 123456 agar iterasi / langkah lanjutan konsisten
+            $this->actingAs($afterPwd)->put(route('profile.update'), [
+                'update_section' => 'pin',
+                'current_password' => 'SandiBaru123!',
+                'new_pin' => '123456',
+                'new_pin_confirmation' => '123456',
+            ])->assertRedirect(route('profile.edit'));
         }
 
-        // Ketika karyawan menghubungi Admin/HRD, HRD dapat mereset PIN & memperbarui data kepegawaian
+        // Ketika karyawan lupa PIN, HRD mengatur PIN baru langsung dari modal Atur tanpa menghapus password user
         \Illuminate\Support\Facades\Auth::logout();
         $this->actingAs($hrd)->post(route('hrd.karyawan.reset-pin', $yoga), [
+            'new_pin' => '246810',
             'security_pin' => '123456',
         ])->assertRedirect();
-        $this->assertTrue($yoga->fresh('userPin')->needsPinSetup());
-        $this->assertFalse($yoga->fresh('userPin')->needsInitialPasswordChange());
 
-        // Karyawan yang di-reset PIN wajib set PIN baru dan setelahnya langsung kembali ke dashboard (tanpa wajib ganti sandi lagi)
-        $this->actingAs($yoga)->get(route('dashboard'))->assertRedirect(route('security.pin.show'));
-        $this->actingAs($yoga)->post(route('security.pin.store'), [
-            'pin' => '246810',
-            'pin_confirmation' => '246810',
+        $reloadedYoga = $yoga->fresh('userPin');
+        $this->assertFalse($reloadedYoga->needsPinSetup());
+        $this->assertFalse($reloadedYoga->needsInitialPasswordChange());
+        $this->assertTrue(app(SecurityPinService::class)->verify($reloadedYoga, '246810')['valid']);
+        $this->assertTrue(Hash::check('SandiBaru123!', $reloadedYoga->password));
+
+        \Illuminate\Support\Facades\Auth::logout();
+        $this->post(route('login.post'), [
+            'nik' => $yoga->nik,
+            'password' => 'SandiBaru123!',
         ])->assertRedirect(route('dashboard'));
-        $this->assertFalse($yoga->fresh('userPin')->needsPinSetup());
+        \Illuminate\Support\Facades\Auth::logout();
 
         // HRD memperbarui data identitas & penempatan karyawan
         $this->actingAs($hrd)->put(route('hrd.karyawan.update', $yoga), [
             'name' => 'Yoga Pratama',
-            'nip' => 'EMP-2024999',
+            'nik' => 'EMP-2024999',
             'gender' => 'Laki-laki',
             'role_id' => $yoga->role_id,
             'station_id' => $otherStation->id,
@@ -808,7 +845,7 @@ class ScheduleAndHrdAdminTest extends TestCase
 
         $updatedYoga = $yoga->fresh();
         $this->assertSame('Yoga Pratama', $updatedYoga->name);
-        $this->assertSame('EMP-2024999', $updatedYoga->nip);
+        $this->assertSame('EMP-2024999', $updatedYoga->nik);
         $this->assertSame($otherStation->id, $updatedYoga->station_id);
     }
 
@@ -1021,5 +1058,159 @@ class ScheduleAndHrdAdminTest extends TestCase
             ->assertOk()
             ->assertSee('SPV MAINTANANCE (Umbulan)')
             ->assertDontSee('PROCUREMENT / OPERATIONAL');
+    }
+
+    public function test_hrd_modal_provides_three_credential_reset_actions_without_resetting_roles_or_records(): void
+    {
+        $yoga = $this->yoga;
+        $hrd = $this->hrd;
+        $jenisCuti = JenisCuti::where('kode_cuti', JenisCuti::KODE_CUTI_TAHUNAN)->firstOrFail();
+        $pinService = app(SecurityPinService::class);
+
+        $yoga->update([
+            'password' => Hash::make('SandiLamaYoga99!'),
+            'sisa_cuti_tahun_berjalan' => 7,
+        ]);
+
+        // Buat histori Cuti, CAR & MPR milik user agar dipastikan tidak ikut terhapus/reset
+        $yogaCuti = PengajuanCuti::create([
+            'nomor_pengajuan' => 'CUTI-TEST-001',
+            'user_id' => $yoga->id,
+            'jenis_cuti_id' => $jenisCuti->id,
+            'tanggal_mulai' => '2026-12-21',
+            'tanggal_selesai' => '2026-12-21',
+            'total_hari' => 1,
+            'alasan_cuti' => 'Keperluan keluarga',
+            'no_telp' => '081234567890',
+            'status' => 'approved',
+        ]);
+        $yogaCar = PengajuanCar::create([
+            'nomor_pengajuan' => 'CAR-TEST-001',
+            'user_id' => $yoga->id,
+            'tanggal_pengajuan' => '2026-12-21',
+            'priority' => 'Normal',
+            'alasan_pembelian' => 'Pembelian sparepart pompa',
+            'status' => 'approved',
+        ]);
+        $yogaMpr = PengajuanMpr::create([
+            'nomor_pengajuan' => 'MPR-TEST-001',
+            'user_id' => $yoga->id,
+            'tanggal_pengajuan' => '2026-12-21',
+            'priority' => 'Normal',
+            'department' => 'Operasional',
+            'delivery_point' => 'Umbulan',
+            'keperluan_urgensi' => 'Pengadaan valve',
+            'status' => 'approved',
+        ]);
+
+        // Non-HRD dilarang mengakses endpoint reset kredensial & HRD wajib verifikasi PIN HRD
+        $this->actingAs($yoga)->post(route('hrd.karyawan.reset-password-pin', $yoga), [
+            'new_password' => 'PassHack99!',
+            'new_pin' => '112233',
+            'security_pin' => '123456',
+        ])->assertForbidden();
+
+        $this->actingAs($hrd)->post(route('hrd.karyawan.reset-pin', $yoga), [
+            'new_pin' => '334455',
+            'security_pin' => '000000',
+        ])->assertSessionHasErrors('security_pin');
+
+        // Halaman HRD Karyawan menampilkan 1 tombol Atur pada tabel & 3 pilihan reset di dalam modal Atur
+        $indexResponse = $this->actingAs($hrd)->get(route('hrd.karyawan.index'))->assertOk();
+        $indexResponse->assertSee('Atur')
+            ->assertSee('Reset Akses Akun (Lupa PIN / Password)')
+            ->assertSee('Reset PIN')
+            ->assertSee('Reset Password')
+            ->assertSee('Reset Password &amp; PIN', false);
+
+        // 1. HRD mereset PIN saja (input PIN baru) -> password lama & data lain tetap utuh
+        $this->actingAs($hrd)->post(route('hrd.karyawan.reset-pin', $yoga), [
+            'new_pin' => '334455',
+            'security_pin' => '123456',
+        ])->assertRedirect();
+
+        $afterPinReset = $yoga->fresh(['role', 'userPin']);
+        $this->assertTrue(Hash::check('SandiLamaYoga99!', $afterPinReset->password));
+        $this->assertFalse($pinService->verify($afterPinReset, '123456')['valid']);
+        $this->assertTrue($pinService->verify($afterPinReset, '334455')['valid']);
+        $this->assertSame($yoga->role_id, $afterPinReset->role_id);
+        $this->assertSame(7, $afterPinReset->sisa_cuti_tahun_berjalan);
+
+        // 2. HRD mereset Password saja (input password baru) -> PIN lama tetap dipertahankan
+        $this->actingAs($hrd)->post(route('hrd.karyawan.reset-password', $yoga), [
+            'new_password' => 'PassBaruHRD99!',
+            'security_pin' => '123456',
+        ])->assertRedirect();
+
+        $afterPwdReset = $yoga->fresh('userPin');
+        $this->assertTrue(Hash::check('PassBaruHRD99!', $afterPwdReset->password));
+        $this->assertFalse(Hash::check('SandiLamaYoga99!', $afterPwdReset->password));
+        $this->assertTrue($pinService->verify($afterPwdReset, '334455')['valid']);
+
+        // 3. HRD mereset Password & PIN sekaligus -> keduanya berubah ke input HRD, role & histori Cuti/CAR/MPR aman
+        $this->actingAs($hrd)->post(route('hrd.karyawan.reset-password-pin', $yoga), [
+            'new_password' => 'KredensialBaru77!',
+            'new_pin' => '889900',
+            'security_pin' => '123456',
+        ])->assertRedirect();
+
+        $afterBothReset = $yoga->fresh(['role', 'userPin']);
+        $this->assertTrue(Hash::check('KredensialBaru77!', $afterBothReset->password));
+        $this->assertFalse($pinService->verify($afterBothReset, '334455')['valid']);
+        $this->assertTrue($pinService->verify($afterBothReset, '889900')['valid']);
+        $this->assertSame($yoga->role_id, $afterBothReset->role_id);
+        $this->assertSame(7, $afterBothReset->sisa_cuti_tahun_berjalan);
+        $this->assertDatabaseHas('pengajuan_cutis', ['id' => $yogaCuti->id, 'status' => 'approved']);
+        $this->assertDatabaseHas('procurements', ['id' => $yogaCar->id, 'nomor_pengajuan' => 'CAR-TEST-001']);
+        $this->assertDatabaseHas('procurements', ['id' => $yogaMpr->id, 'nomor_pengajuan' => 'MPR-TEST-001']);
+
+        // Karyawan dapat login memakai password baru dari HRD & mengubah password dari Profil memakai PIN baru
+        \Illuminate\Support\Facades\Auth::logout();
+        $this->post(route('login.post'), [
+            'nik' => $yoga->nik,
+            'password' => 'KredensialBaru77!',
+        ])->assertRedirect(route('dashboard'));
+
+        $this->actingAs($afterBothReset)->put(route('profile.update'), [
+            'update_section' => 'password',
+            'password' => 'SandiMandiri88!',
+            'password_confirmation' => 'SandiMandiri88!',
+            'security_pin' => '889900',
+        ])->assertRedirect(route('profile.edit'))->assertSessionHas('success');
+
+        $this->assertTrue(Hash::check('SandiMandiri88!', $yoga->fresh()->password));
+
+        // 4. Admin / HRD juga dapat mereset akunnya sendiri via modal Atur tanpa kehilangan role Staff HRD & record miliknya
+        $hrdCuti = PengajuanCuti::create([
+            'nomor_pengajuan' => 'CUTI-HRD-001',
+            'user_id' => $hrd->id,
+            'jenis_cuti_id' => $jenisCuti->id,
+            'tanggal_mulai' => '2026-12-22',
+            'tanggal_selesai' => '2026-12-22',
+            'total_hari' => 1,
+            'alasan_cuti' => 'Keperluan pribadi',
+            'no_telp' => '081234567899',
+            'status' => 'approved',
+        ]);
+
+        \Illuminate\Support\Facades\Auth::logout();
+        $this->actingAs($hrd)->post(route('hrd.karyawan.reset-password-pin', $hrd), [
+            'new_password' => 'SandiAdminBaru99!',
+            'new_pin' => '654321',
+            'security_pin' => '123456',
+        ])->assertRedirect();
+
+        $freshHrd = $hrd->fresh(['role', 'userPin']);
+        $this->assertTrue($freshHrd->isHrd());
+        $this->assertTrue(Hash::check('SandiAdminBaru99!', $freshHrd->password));
+        $this->assertTrue($pinService->verify($freshHrd, '654321')['valid']);
+        $this->assertDatabaseHas('pengajuan_cutis', ['id' => $hrdCuti->id, 'status' => 'approved']);
+
+        \Illuminate\Support\Facades\Auth::logout();
+        $this->post(route('login.post'), [
+            'nik' => $hrd->nik,
+            'password' => 'SandiAdminBaru99!',
+        ])->assertRedirect(route('dashboard'));
+        $this->get(route('hrd.karyawan.index'))->assertOk();
     }
 }

@@ -26,6 +26,8 @@ class MasterMigrationDataTest extends TestCase
         $this->assertSame(0, User::count());
 
         $this->assertFalse(Route::has('register'));
+        $this->assertTrue(Schema::hasColumn('users', 'nik'));
+        $this->assertFalse(Schema::hasColumn('users', 'nip'));
         $this->assertFalse(Schema::hasColumn('users', 'email'));
         $this->assertFalse(Schema::hasColumn('users', 'email_verified_at'));
         $this->assertTrue(Schema::hasTable('user_pins'));
@@ -44,7 +46,7 @@ class MasterMigrationDataTest extends TestCase
         $karyawanRole = Role::where('slug', Role::SLUG_KARYAWAN)->firstOrFail();
 
         DB::table('users')->insert([
-            'nip' => 'EMP-778899',
+            'nik' => 'EMP-778899',
             'name' => 'Pegawai Produksi',
             'password' => Hash::make('PasswordAwal123'),
             'job_title' => 'OPERATOR (Umbulan)',
@@ -60,12 +62,12 @@ class MasterMigrationDataTest extends TestCase
             'updated_at' => now(),
         ]);
 
-        $registered = User::where('nip', 'EMP-778899')->firstOrFail();
+        $registered = User::where('nik', 'EMP-778899')->firstOrFail();
         $this->assertTrue($registered->needsPinSetup());
         $this->assertTrue($registered->needsInitialPasswordChange());
 
-        // Perintah CLI produksi untuk menetapkan Staff HRD berdasarkan NIP
-        $this->artisan('user:make-hrd', ['nip' => 'EMP-778899'])->assertExitCode(0);
+        // Perintah CLI produksi untuk menetapkan Staff HRD berdasarkan NIK
+        $this->artisan('user:make-hrd', ['nik' => 'EMP-778899'])->assertExitCode(0);
         $this->assertTrue($registered->fresh('role')->isHrd());
     }
 }

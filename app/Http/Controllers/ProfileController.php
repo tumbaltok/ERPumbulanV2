@@ -8,6 +8,8 @@ use App\Models\Station;
 use App\Models\User;
 use App\Services\CutiService;
 use App\Services\ScheduleService;
+use App\Services\SecurityPinService;
+use DomainException;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Hash;
@@ -19,7 +21,8 @@ class ProfileController extends Controller
 {
     public function __construct(
         protected ScheduleService $scheduleService,
-        protected CutiService $cutiService
+        protected CutiService $cutiService,
+        protected SecurityPinService $securityPinService
     ) {
     }
 
@@ -40,9 +43,9 @@ class ProfileController extends Controller
 
         $adminWhatsappDisplay = AppSetting::adminWhatsappRaw();
         $waMessage = sprintf(
-            'Halo Admin PT META Adhya Tirta Umbulan, saya %s (NIP: %s) ingin mengajukan perubahan/perbaikan data profil kepegawaian atau reset PIN.',
+            'Halo Admin PT META Adhya Tirta Umbulan, saya %s (NIK: %s) ingin mengajukan perubahan/perbaikan data profil kepegawaian atau reset PIN.',
             $user->name,
-            $user->nip
+            $user->nik
         );
         $adminWhatsappUrl = AppSetting::adminWhatsappUrl($waMessage);
 
@@ -67,6 +70,20 @@ class ProfileController extends Controller
         $user = Auth::user();
         $data = $request->validated();
         $section = $data['update_section'] ?? null;
+
+        if ($section === 'pin') {
+            try {
+                $this->securityPinService->changePinWithPassword(
+                    $user,
+                    (string) $data['current_password'],
+                    (string) $data['new_pin']
+                );
+            } catch (DomainException $e) {
+                return back()->withErrors(['current_password' => $e->getMessage()]);
+            }
+
+            return redirect()->route('profile.edit')->with('success', 'PIN keamanan 6 digit baru berhasil diperbarui.');
+        }
 
         $updatePayload = [];
         $handleAvatar = $section === null || $section === 'avatar';

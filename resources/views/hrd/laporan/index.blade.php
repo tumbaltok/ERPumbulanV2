@@ -61,7 +61,7 @@
     {{-- Filter --}}
     <div class="bg-white dark:bg-slate-800 rounded-3xl border border-slate-200/80 dark:border-slate-700 p-4 shadow-xs">
         <form action="{{ route('hrd.laporan.index') }}" method="GET" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-6 gap-3 text-xs">
-            <input type="text" name="q" value="{{ $filters['q'] }}" placeholder="Nomor / nama / NIP..."
+            <input type="text" name="q" value="{{ $filters['q'] }}" placeholder="Nomor / nama / NIK..."
                    class="px-3 py-2.5 rounded-xl bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-700">
             <select name="year" class="px-3 py-2.5 rounded-xl bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-700">
                 <option value="all" {{ $filters['year'] === 'all' ? 'selected' : '' }}>Semua Tahun</option>

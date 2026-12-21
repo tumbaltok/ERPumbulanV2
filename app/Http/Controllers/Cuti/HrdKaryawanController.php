@@ -147,7 +147,7 @@ class HrdKaryawanController extends Controller
     {
         $validated = $request->validate([
             'name' => ['sometimes', 'required', 'string', 'max:255'],
-            'nip' => ['sometimes', 'required', 'string', 'max:50', Rule::unique('users', 'nip')->ignore($karyawan->id)],
+            'nik' => ['sometimes', 'required', 'string', 'max:50', Rule::unique('users', 'nik')->ignore($karyawan->id)],
             'gender' => ['sometimes', 'required', Rule::in(['Laki-laki', 'Perempuan'])],
             'role_id' => ['required', 'exists:roles,id'],
             'station_id' => ['nullable', 'exists:stations,id'],
@@ -215,8 +215,8 @@ class HrdKaryawanController extends Controller
             if (array_key_exists('name', $validated)) {
                 $lockedPayload['name'] = trim((string) $validated['name']);
             }
-            if (array_key_exists('nip', $validated)) {
-                $lockedPayload['nip'] = trim((string) $validated['nip']);
+            if (array_key_exists('nik', $validated)) {
+                $lockedPayload['nik'] = trim((string) $validated['nik']);
             }
             if (array_key_exists('gender', $validated)) {
                 $lockedPayload['gender'] = $validated['gender'];
@@ -230,10 +230,62 @@ class HrdKaryawanController extends Controller
         return back()->with('success', "Data profil, jadwal kerja, role, dan kuota cuti {$karyawan->name} berhasil diperbarui.");
     }
 
-    public function resetPin(User $karyawan): RedirectResponse
+    public function resetPin(Request $request, User $karyawan): RedirectResponse
     {
-        $this->securityPinService->resetPinByAdmin($karyawan);
+        $validated = $request->validate([
+            'new_pin' => ['required', 'string', 'digits:6'],
+        ], [
+            'new_pin.required' => 'PIN baru 6 digit wajib diisi.',
+            'new_pin.digits' => 'PIN baru harus terdiri dari tepat 6 digit angka (0–9).',
+        ]);
 
-        return back()->with('success', "PIN keamanan milik {$karyawan->name} (NIP: {$karyawan->nip}) berhasil direset. Pengguna diminta membuat PIN 6 digit baru saat akses berikutnya.");
+        $this->securityPinService->resetPinByAdmin($karyawan, (string) $validated['new_pin']);
+
+        return back()->with(
+            'success',
+            "PIN keamanan baru (6 digit) untuk {$karyawan->name} (NIK: {$karyawan->nik}) berhasil disimpan. Kata sandi dan riwayat pengajuan tetap aman."
+        );
+    }
+
+    public function resetPassword(Request $request, User $karyawan): RedirectResponse
+    {
+        $validated = $request->validate([
+            'new_password' => ['required', 'string', 'min:8', 'max:255'],
+        ], [
+            'new_password.required' => 'Password baru wajib diisi.',
+            'new_password.min' => 'Password baru minimal 8 karakter.',
+        ]);
+
+        $this->securityPinService->resetPasswordByAdmin($karyawan, (string) $validated['new_password'], Auth::id());
+
+        return back()->with(
+            'success',
+            "Password baru untuk {$karyawan->name} (NIK: {$karyawan->nik}) berhasil disimpan. PIN keamanan dan riwayat pengajuan tetap aman."
+        );
+    }
+
+    public function resetPasswordAndPin(Request $request, User $karyawan): RedirectResponse
+    {
+        $validated = $request->validate([
+            'new_password' => ['required', 'string', 'min:8', 'max:255'],
+            'new_pin' => ['required', 'string', 'digits:6'],
+        ], [
+            'new_password.required' => 'Password baru wajib diisi.',
+            'new_password.min' => 'Password baru minimal 8 karakter.',
+            'new_pin.required' => 'PIN baru 6 digit wajib diisi.',
+            'new_pin.digits' => 'PIN baru harus terdiri dari tepat 6 digit angka (0–9).',
+        ]);
+
+        $this->securityPinService->resetPasswordAndPinByAdmin(
+            $karyawan,
+            (string) $validated['new_password'],
+            (string) $validated['new_pin'],
+            Auth::id()
+        );
+
+        return back()->with(
+            'success',
+            "Password baru dan PIN keamanan 6 digit baru untuk {$karyawan->name} (NIK: {$karyawan->nik}) berhasil disimpan. Role serta riwayat Cuti/CAR/MPR tetap aman."
+        );
     }
 }

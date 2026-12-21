@@ -20,19 +20,19 @@ class AuthController extends Controller
 
     public function login(LoginRequest $request): RedirectResponse
     {
-        $nipNormalized = trim((string) $request->input('nip'));
-        $throttleKey = 'login-attempt:' . strtolower($nipNormalized) . '|' . $request->ip();
+        $nikNormalized = trim((string) $request->input('nik'));
+        $throttleKey = 'login-attempt:' . strtolower($nikNormalized) . '|' . $request->ip();
 
         if (RateLimiter::tooManyAttempts($throttleKey, 5)) {
             $seconds = RateLimiter::availableIn($throttleKey);
 
             return back()->withErrors([
-                'nip' => "Terlalu banyak percobaan login yang gagal. Silakan coba lagi dalam {$seconds} detik.",
-            ])->withInput($request->only('nip'));
+                'nik' => "Terlalu banyak percobaan login yang gagal. Silakan coba lagi dalam {$seconds} detik.",
+            ])->withInput($request->only('nik'));
         }
 
         $credentials = [
-            'nip' => $nipNormalized,
+            'nik' => $nikNormalized,
             'password' => $request->input('password'),
             'is_active' => true,
         ];
@@ -66,8 +66,8 @@ class AuthController extends Controller
         RateLimiter::hit($throttleKey, 60);
 
         return back()->withErrors([
-            'nip' => 'Kombinasi NIP atau Kata Sandi salah, atau akun tidak aktif.',
-        ])->withInput($request->only('nip'));
+            'nik' => 'Kombinasi NIK atau Kata Sandi salah, atau akun tidak aktif.',
+        ])->withInput($request->only('nik'));
     }
 
     public function logout(Request $request): RedirectResponse

@@ -16,7 +16,7 @@ class ExampleTest extends TestCase
         $this->get('/')->assertRedirect(route('login'));
 
         $yoga = User::factory()->create([
-            'nip' => 'EMP-2024001',
+            'nik' => 'EMP-2024001',
             'station_id' => Station::value('id'),
         ]);
 

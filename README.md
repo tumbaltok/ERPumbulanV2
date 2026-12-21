@@ -6,9 +6,9 @@ Aplikasi ERP internal berbasis Laravel untuk pengelolaan autentikasi karyawan se
 
 ## 1. Fitur Utama
 
-- **Autentikasi, Profil & Jadwal Kerja Karyawan (Selaras Project Umbulan)**
-  - Halaman **Login** dan **Register** bergaya korporat PT. META ADHYA TIRTA UMBULAN menggunakan aset `/images/iconfav.png`.
-  - Registrasi publik otomatis menetapkan peran dasar **Karyawan** (`12 hari` kuota tahunan) serta menyimpan profil (`name`, `email`, `nip`, `job_title`, `gender`, `station_id`) dengan daftar Bagian/Jabatan resmi PT META Umbulan dan pola jadwal kerja:
+- **Autentikasi Berbasis NIK, PIN Keamanan 6 Digit & Jadwal Kerja Karyawan**
+  - Halaman **Login** (`/login`) bergaya korporat PT. META ADHYA TIRTA UMBULAN menggunakan aset `/images/iconfav.png`.
+  - Akun pengguna dibuat terpusat melalui database (`name`, `nik`, `job_title`, `secondary_job_title`, `gender`, `station_id`, `role_id`) dengan daftar Bagian/Jabatan resmi PT META Umbulan dan pola jadwal kerja:
     - **Jadwal Reguler (`normal`)**: Senin–Jumat `07:00–16:00 WIB` (Sabtu/Minggu & Hari Libur Nasional OFF).
     - **Jadwal Roster (`roster`)**: Rotasi setiap **Selasa pukul 07:00 WIB** dengan siklus `1 Minggu Pagi (07:00–19:00)` → `1 Minggu Malam (19:00–07:00)` → `1 Minggu Libur (OFF)`.
   - Sistem menampilkan status kerja real-time (**ON / OFF / CUTI**) pada Dashboard, Profil, dan Manajemen Karyawan HRD.
@@ -74,7 +74,8 @@ flowchart LR
   - `App\Services\ScheduleService`, `App\Services\HolidayService`, `App\Services\CutiService`
   - `App\Notifications\PengajuanCutiStatusNotification`
 - **Controllers**:
-  - `app/Http/Controllers/Auth/AuthController.php` (`showLoginForm`, `login`, `showRegisterForm`, `register`, `logout`)
+  - `app/Http/Controllers/Auth/AuthController.php` (`showLoginForm`, `login`, `logout`)
+  - `app/Http/Controllers/Auth/SecuritySetupController.php` (`showPinSetup`, `storePinSetup`, `showPasswordChange`, `storePasswordChange`)
   - `app/Http/Controllers/DashboardController.php` (`index`)
   - `app/Http/Controllers/ProfileController.php` (`edit`, `update`)
   - `app/Http/Controllers/NotificationController.php` (`markRead`, `markAllRead`)
@@ -85,19 +86,19 @@ flowchart LR
   - `app/Http/Controllers/Cuti/HrdStationController.php` (`index`, `store`, `update`, `destroy`)
   - `app/Http/Controllers/Cuti/HrdLaporanController.php` (`index`, `exportCsv`)
 - **Form Requests (`app/Http/Requests/`)**:
-  - `Auth/LoginRequest`, `Auth/RegisterRequest`, `Profile/UpdateProfileRequest`
+  - `Auth/LoginRequest`, `Profile/UpdateProfileRequest`
   - `Cuti/StorePengajuanCutiRequest`, `Cuti/UploadScanCutiRequest`, `Cuti/ApproveHrdCutiRequest`, `Cuti/RejectHrdCutiRequest`
 - **Middleware (`app/Http/Middleware/`)**:
   - `CheckRole` (`role:hrd`)
   - `PreventBackHistory` (`prevent-back-history`)
 - **Views (`resources/views/`)**:
-  - Auth: `auth/login.blade.php`, `auth/register.blade.php`
+  - Auth: `auth/login.blade.php`, `auth/setup-pin.blade.php`, `auth/change-initial-password.blade.php`
   - Layout & Dashboard: `layouts/app.blade.php`, `dashboard/index.blade.php`, `profile/edit.blade.php`
   - Cuti: `cuti/index.blade.php`, `cuti/_form.blade.php`, `cuti/create.blade.php`, `cuti/edit.blade.php`, `cuti/show.blade.php`, `cuti/cuticetak.blade.php`
   - HRD: `hrd/cuti/index.blade.php`, `hrd/cuti/show.blade.php`, `hrd/karyawan/index.blade.php`, `hrd/stations/index.blade.php`, `hrd/holidays/index.blade.php`, `hrd/laporan/index.blade.php`
 
 ### C. Daftar Route Utama (`routes/web.php`)
-- `GET /login`, `POST /login`, `GET /register`, `POST /register`, `POST /logout`
+- `GET /login`, `POST /login`, `POST /logout`, `GET /security/setup-pin`, `POST /security/setup-pin`, `GET /security/change-password`, `POST /security/change-password`
 - `GET /dashboard`, `GET /profile`, `PUT /profile`
 - `POST /notifications/{id}/read`, `POST /notifications/read-all`
 - `GET /cuti`, `GET /cuti/ajukan`, `POST /cuti/store`, `GET /cuti/{pengajuan}`, `GET /cuti/{pengajuan}/edit`, `PUT /cuti/{pengajuan}`, `DELETE /cuti/{pengajuan}`
@@ -142,17 +143,11 @@ flowchart LR
      DB_PASSWORD=
      ```
 3. **Jalankan migrasi & storage link**:
-   - **Untuk Production (tanpa seeder & tanpa akun demo)**:
-     Seluruh data master (2 role, 4 stasiun, 4 jenis cuti, 11 sub cuti, dan libur nasional baseline) sudah masuk otomatis lewat migrasi backend:
+   - Seluruh data master (2 role, 4 stasiun, 4 jenis cuti, 11 sub cuti, dan libur nasional baseline) sudah masuk otomatis lewat migrasi backend (tanpa seeder user demo):
      ```powershell
      php artisan migrate --force
      php artisan storage:link
-     php artisan user:make-hrd email.hrd@umbulan.co.id
-     ```
-   - **Untuk Development / Demo Lokal (dengan akun user demo)**:
-     ```powershell
-     php artisan migrate:fresh --seed
-     php artisan storage:link
+     php artisan user:make-hrd NIK_KARYAWAN
      ```
    - **Kalender Libur Nasional Otomatis & Terkendali HRD**: Saat memasuki tahun baru (2028+), `HolidayService` otomatis melengkapi 5 tanggal merah tetap dan mencoba menarik draf libur nasional dari `APIHariLibur_V2` dengan cooldown cache (tanpa menimpa entri `manual_admin` HRD), serta didukung scheduler `php artisan holidays:sync`.
 4. **Menjalankan di Laragon**:
@@ -161,17 +156,7 @@ flowchart LR
 
 ---
 
-## 5. Akun Demo & Pengujian
-
-### Akun Bawaan (`MasterDataSeeder` — Khusus Non-Production)
-Password seluruh akun demo: `password`
-
-| Peran | Nama | Email | Jabatan | Jadwal Kerja | Saldo Awal |
-| :--- | :--- | :--- | :--- | :--- | :--- |
-| **Karyawan** | Yoga | `yoga@umbulan.local` | `OPERATOR (Umbulan)` | Reguler (Senin–Jumat) | 12 Hari (Reset tahunan) |
-| **Karyawan** | Budi Santoso | `budi@umbulan.local` | `SPV OPERATOR (Umbulan)` | Roster (Rotasi Selasa Pagi) | 12 Hari (Reset tahunan) |
-| **Karyawan** | Hendra Wijaya | `manager@umbulan.local` | `GENERAL MANAGER` | Reguler (Senin–Jumat) | 12 Hari (Reset tahunan) |
-| **Staff HRD** | Siti Rahmawati | `hrd@umbulan.local` | `HRD` | Reguler (Senin–Jumat) | 12 Hari (Reset tahunan) |
+## 5. Pengujian Otomatis
 
 ### Menjalankan Automated Tests
 ```powershell

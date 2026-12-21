@@ -23,7 +23,7 @@ Route::get('/', function () {
         : redirect()->route('login');
 });
 
-// Guest Auth Routes (Akun dibuat langsung via database; login menggunakan NIP & Password)
+// Guest Auth Routes (Akun dibuat langsung via database; login menggunakan NIK & Password)
 Route::middleware(['guest', 'prevent-back-history'])->group(function () {
     Route::get('/login', [AuthController::class, 'showLoginForm'])->name('login');
     Route::post('/login', [AuthController::class, 'login'])->name('login.post');
@@ -132,6 +132,8 @@ Route::middleware(['auth', 'security.ready', 'prevent-back-history'])->group(fun
             Route::put('/karyawan/settings', [HrdKaryawanController::class, 'updateSettings'])->name('karyawan.settings');
             Route::put('/karyawan/{karyawan}', [HrdKaryawanController::class, 'update'])->name('karyawan.update');
             Route::post('/karyawan/{karyawan}/reset-pin', [HrdKaryawanController::class, 'resetPin'])->name('karyawan.reset-pin');
+            Route::post('/karyawan/{karyawan}/reset-password', [HrdKaryawanController::class, 'resetPassword'])->name('karyawan.reset-password');
+            Route::post('/karyawan/{karyawan}/reset-password-pin', [HrdKaryawanController::class, 'resetPasswordAndPin'])->name('karyawan.reset-password-pin');
 
             Route::post('/stations', [HrdStationController::class, 'store'])->name('stations.store');
             Route::put('/stations/{station}', [HrdStationController::class, 'update'])->name('stations.update');

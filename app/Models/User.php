@@ -84,7 +84,7 @@ class User extends Authenticatable
     }
 
     protected $fillable = [
-        'nip',
+        'nik',
         'name',
         'password',
         'job_title',
@@ -261,13 +261,13 @@ class User extends Authenticatable
     }
 
     /**
-     * Cari karyawan berdasarkan nama, NIP, jabatan utama, maupun jabatan kedua.
+     * Cari karyawan berdasarkan nama, NIK, jabatan utama, maupun jabatan kedua.
      */
     public function scopeSearchIdentity($query, string $keyword)
     {
         return $query->where(function ($q) use ($keyword): void {
             $q->where('name', 'like', "%{$keyword}%")
-                ->orWhere('nip', 'like', "%{$keyword}%")
+                ->orWhere('nik', 'like', "%{$keyword}%")
                 ->orWhere('job_title', 'like', "%{$keyword}%")
                 ->orWhere('secondary_job_title', 'like', "%{$keyword}%");
         });
