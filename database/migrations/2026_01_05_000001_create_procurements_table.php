@@ -43,10 +43,33 @@ return new class extends Migration
             $table->text('catatan_hrd')->nullable();
             $table->text('catatan_penolakan')->nullable();
 
+            // Tahap 1 validasi CAR ("Diketahui") & target Finance
+            $table->foreignId('known_by_id')->nullable()->constrained('users')->nullOnDelete();
+            $table->timestamp('known_at')->nullable();
+            $table->text('known_note')->nullable();
+            $table->foreignId('assigned_finance_id')->nullable()->constrained('users')->nullOnDelete();
+
+            // Tahap 2 pencairan CAR oleh Finance
+            $table->foreignId('finance_validator_id')->nullable()->constrained('users')->nullOnDelete();
+            $table->timestamp('finance_disbursed_at')->nullable();
+            $table->text('finance_note')->nullable();
+            $table->string('bukti_transfer_path')->nullable();
+            $table->string('bukti_transfer_original_name')->nullable();
+
+            // Pemrosesan MPR oleh Procurement & Status PO
+            $table->foreignId('procurement_validator_id')->nullable()->constrained('users')->nullOnDelete();
+            $table->timestamp('procurement_processed_at')->nullable();
+            $table->string('po_number', 100)->nullable();
+            $table->timestamp('po_issued_at')->nullable();
+            $table->timestamp('mpr_completed_at')->nullable();
+            $table->text('procurement_note')->nullable();
+
             $table->timestamps();
 
             $table->index(['tipe', 'user_id', 'status'], 'idx_procurements_tipe_user_status');
             $table->index(['tipe', 'status'], 'idx_procurements_tipe_status');
+            $table->index(['tipe', 'status', 'assigned_finance_id'], 'idx_procurements_tipe_status_finance');
+            $table->index('po_number', 'idx_procurements_po_number');
         });
 
         Schema::create('procurement_details', function (Blueprint $table) {

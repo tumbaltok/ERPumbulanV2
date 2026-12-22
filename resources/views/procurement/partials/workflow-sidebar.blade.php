@@ -12,15 +12,15 @@
                     <p class="text-[11px] text-slate-500 dark:text-slate-400">
                         {{ $item->status === 'rejected'
                             ? 'Bila isi pengajuan perlu diubah, klik Edit Formulir terlebih dahulu; bila hanya berkas scan yang diperbaiki, unggah ulang lalu ajukan kembali.'
-                            : 'Cetak form terlebih dahulu, mintakan tanda tangan pimpinan terkait, lalu unggah hasil scan untuk direview HRD.' }}
+                            : 'Cetak form terlebih dahulu, mintakan tanda tangan pimpinan terkait, lalu unggah hasil scan untuk diproses ke alur persetujuan.' }}
                     </p>
                 </div>
             </div>
 
             <form action="{{ $uploadRoute }}" method="POST" enctype="multipart/form-data"
                   data-pin-confirm="true"
-                  data-pin-title="Konfirmasi Pengiriman {{ $typeCode }} ke HRD"
-                  data-pin-subtitle="Masukkan 6 digit PIN keamanan akun Anda untuk mengunggah scan dan mengajukan {{ $typeCode }} ke HRD."
+                  data-pin-title="Konfirmasi Pengiriman {{ $typeCode }}"
+                  data-pin-subtitle="Masukkan 6 digit PIN keamanan akun Anda untuk mengunggah scan dan mengajukan {{ $typeCode }}."
                   class="space-y-4">
                 @csrf
                 <div>
@@ -42,7 +42,7 @@
                 <button type="submit"
                         class="w-full py-3.5 px-4 rounded-2xl bg-gradient-to-r from-sky-600 to-cyan-600 hover:from-sky-700 hover:to-cyan-700 text-white font-extrabold text-xs sm:text-sm shadow-lg shadow-sky-600/20 flex items-center justify-center gap-2 cursor-pointer">
                     <i class="fa-solid fa-paper-plane"></i>
-                    <span>{{ $item->status === 'rejected' ? 'Ajukan Ulang ke HRD' : 'Ajukan ke HRD' }}</span>
+                    <span>{{ $item->status === 'rejected' ? 'Ajukan Ulang' : ($typeCode === 'CAR' ? 'Kirim untuk Validasi' : 'Kirim ke Procurement') }}</span>
                 </button>
             </form>
 
@@ -80,6 +80,28 @@
                 <a href="{{ $downloadScanForceRoute }}"
                    class="px-3.5 py-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 font-bold text-xs border border-slate-200 inline-flex items-center gap-1.5">
                     <i class="fa-solid fa-download"></i> Unduh
+                </a>
+            </div>
+        </div>
+    @endif
+
+    @if(($typeCode ?? '') === 'CAR' && $item->bukti_transfer_path)
+        <div class="bg-white dark:bg-slate-800 rounded-3xl border border-emerald-200 dark:border-emerald-800 p-6 shadow-sm space-y-3">
+            <h3 class="text-xs font-black uppercase tracking-wider text-emerald-700 dark:text-emerald-300 flex items-center gap-2">
+                <i class="fa-solid fa-money-bill-transfer"></i>
+                <span>Bukti Pencairan / Transfer Finance</span>
+            </h3>
+            <p class="text-xs text-slate-500">
+                File: <strong class="text-slate-700 dark:text-slate-200">{{ $item->bukti_transfer_original_name ?? basename($item->bukti_transfer_path) }}</strong>
+            </p>
+            <div class="flex flex-wrap gap-2">
+                <a href="{{ route('car.bukti-transfer', $item->id) }}" target="_blank"
+                   class="px-3.5 py-2 rounded-xl bg-emerald-50 hover:bg-emerald-100 text-emerald-700 font-bold text-xs border border-emerald-200 inline-flex items-center gap-1.5">
+                    <i class="fa-solid fa-eye"></i> Preview Bukti
+                </a>
+                <a href="{{ route('car.bukti-transfer', ['car' => $item->id, 'download' => 1]) }}"
+                   class="px-3.5 py-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 font-bold text-xs border border-slate-200 inline-flex items-center gap-1.5">
+                    <i class="fa-solid fa-download"></i> Unduh Bukti
                 </a>
             </div>
         </div>

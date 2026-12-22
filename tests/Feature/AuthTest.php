@@ -7,6 +7,7 @@ use App\Models\Station;
 use App\Models\User;
 use App\Models\UserPin;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Hash;
 use Tests\TestCase;
 
@@ -121,7 +122,7 @@ class AuthTest extends TestCase
 
     public function test_role_middleware_blocks_non_hrd_users_from_hrd_routes_and_blocks_inactive_accounts(): void
     {
-        $this->assertSame(2, Role::count());
+        $this->assertSame(6, Role::count());
 
         $yoga = User::factory()->create(['nik' => 'EMP-2024001']);
         $budi = User::factory()->create(['nik' => 'SPV-2022001']);
@@ -142,7 +143,7 @@ class AuthTest extends TestCase
             ->get(route('hrd.cuti.index'))
             ->assertOk();
 
-        \Illuminate\Support\Facades\Auth::logout();
+        Auth::logout();
         $this->post(route('login.post'), [
             'nik' => $inactive->nik,
             'password' => 'password',

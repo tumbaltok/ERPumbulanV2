@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use App\Services\TrafficRoutingService;
 use Database\Factories\UserFactory;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
@@ -16,7 +17,9 @@ class User extends Authenticatable
     use HasFactory, Notifiable;
 
     public const SCHEDULE_NORMAL = 'normal';
+
     public const SCHEDULE_ROSTER = 'roster';
+
     public const DEFAULT_ANNUAL_QUOTA = 12;
 
     /**
@@ -284,10 +287,143 @@ class User extends Authenticatable
         return in_array($userSlug, $normalized, true) || in_array($userRoleName, $normalized, true);
     }
 
+    public function isSuperAdmin(): bool
+    {
+        return (bool) ($this->role?->is_super_admin)
+            || $this->hasRole([Role::SLUG_ADMIN]);
+    }
+
     public function isHrd(): bool
     {
-        return (bool) ($this->role?->can_approve_hrd)
+        return $this->isSuperAdmin()
+            || (bool) ($this->role?->can_approve_hrd)
             || $this->hasRole([Role::SLUG_HRD]);
+    }
+
+    public function isFinance(): bool
+    {
+        return $this->isSuperAdmin()
+            || (bool) ($this->role?->can_disburse_car)
+            || $this->hasRole([Role::SLUG_FINANCE]);
+    }
+
+    public function isProcurement(): bool
+    {
+        return $this->isSuperAdmin()
+            || (bool) ($this->role?->can_review_mpr)
+            || $this->hasRole([Role::SLUG_PROCUREMENT]);
+    }
+
+    public function roleLevel(): string
+    {
+        return (string) ($this->role?->level ?? Role::LEVEL_1);
+    }
+
+    public function canSubmitCuti(): bool
+    {
+        return $this->isSuperAdmin() || (bool) ($this->role?->can_submit_cuti ?? true);
+    }
+
+    public function canSubmitCar(): bool
+    {
+        return $this->isSuperAdmin() || (bool) ($this->role?->can_submit_car ?? false);
+    }
+
+    public function canSubmitMpr(): bool
+    {
+        return $this->isSuperAdmin() || (bool) ($this->role?->can_submit_mpr ?? false);
+    }
+
+    public function canReviewCuti(): bool
+    {
+        return app(TrafficRoutingService::class)
+            ->canAccessStageMenu($this, ApprovalTrafficRule::STAGE_CUTI_APPROVAL);
+    }
+
+    public function canReviewCarStage1(): bool
+    {
+        return app(TrafficRoutingService::class)
+            ->canAccessStageMenu($this, ApprovalTrafficRule::STAGE_CAR_VALIDATION);
+    }
+
+    public function canDisburseCar(): bool
+    {
+        return app(TrafficRoutingService::class)
+            ->canAccessStageMenu($this, ApprovalTrafficRule::STAGE_CAR_FINANCE);
+    }
+
+    public function canAccessCarReview(): bool
+    {
+        return $this->canReviewCarStage1() || $this->canDisburseCar();
+    }
+
+    public function canReviewMpr(): bool
+    {
+        return app(TrafficRoutingService::class)
+            ->canAccessStageMenu($this, ApprovalTrafficRule::STAGE_MPR_PROCUREMENT);
+    }
+
+    public function canManageSchedule(): bool
+    {
+        return $this->isSuperAdmin() || (bool) ($this->role?->can_manage_schedule ?? false);
+    }
+
+    public function canManageAccounts(): bool
+    {
+        return $this->isSuperAdmin() || (bool) ($this->role?->can_manage_accounts ?? false);
+    }
+
+    public function canManageTraffic(): bool
+    {
+        return $this->isSuperAdmin() || (bool) ($this->role?->can_manage_traffic ?? false);
+    }
+
+    /**
+     * Daftar modul laporan yang boleh dilihat/diexport user sesuai role.
+     *
+     * @return array<int, string>
+     */
+    public function allowedReportModules(): array
+    {
+        if ($this->isSuperAdmin()) {
+            return ['CUTI', 'CAR', 'MPR'];
+        }
+
+        $modules = [];
+
+        if ($this->hasRole([Role::SLUG_HRD]) || $this->canReviewCuti() || $this->canReviewCarStage1() || $this->canManageSchedule()) {
+            $modules[] = 'CUTI';
+            $modules[] = 'CAR';
+        }
+
+        if ($this->hasRole([Role::SLUG_FINANCE]) || $this->canDisburseCar()) {
+            $modules[] = 'CAR';
+        }
+
+        if ($this->hasRole([Role::SLUG_PROCUREMENT]) || $this->canReviewMpr()) {
+            $modules[] = 'MPR';
+        }
+
+        return array_values(array_unique($modules));
+    }
+
+    public function canViewReports(): bool
+    {
+        return count($this->allowedReportModules()) > 0;
+    }
+
+    public function hasAnyReviewMenu(): bool
+    {
+        return $this->canReviewCuti() || $this->canAccessCarReview() || $this->canReviewMpr();
+    }
+
+    public function hasAnyAdminMenu(): bool
+    {
+        return $this->hasAnyReviewMenu()
+            || $this->canManageSchedule()
+            || $this->canManageAccounts()
+            || $this->canManageTraffic()
+            || $this->canViewReports();
     }
 
     public function isPerempuan(): bool

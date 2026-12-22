@@ -9,10 +9,8 @@ use App\Models\Station;
 use App\Models\User;
 use App\Services\CutiService;
 use App\Services\ScheduleService;
-use App\Services\SecurityPinService;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
-use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\Rule;
 use Illuminate\View\View;
@@ -21,10 +19,8 @@ class HrdKaryawanController extends Controller
 {
     public function __construct(
         protected ScheduleService $scheduleService,
-        protected CutiService $cutiService,
-        protected SecurityPinService $securityPinService
-    ) {
-    }
+        protected CutiService $cutiService
+    ) {}
 
     public function index(Request $request): View
     {
@@ -35,7 +31,7 @@ class HrdKaryawanController extends Controller
         $stationFilter = (string) $request->query('station_id', 'all');
         $scheduleFilter = (string) $request->query('schedule_type', 'all');
 
-        $query = User::with(['role', 'station', 'userPin'])
+        $query = User::with(['role', 'station'])
             ->orderBy('name');
 
         if ($search !== '') {
@@ -146,10 +142,6 @@ class HrdKaryawanController extends Controller
     public function update(Request $request, User $karyawan): RedirectResponse
     {
         $validated = $request->validate([
-            'name' => ['sometimes', 'required', 'string', 'max:255'],
-            'nik' => ['sometimes', 'required', 'string', 'max:50', Rule::unique('users', 'nik')->ignore($karyawan->id)],
-            'gender' => ['sometimes', 'required', Rule::in(['Laki-laki', 'Perempuan'])],
-            'role_id' => ['required', 'exists:roles,id'],
             'station_id' => ['nullable', 'exists:stations,id'],
             'job_title' => ['required', 'string', 'max:150', Rule::in(User::allJobTitles())],
             'secondary_job_title' => ['nullable', 'string', 'max:150', Rule::in(User::allJobTitles()), 'different:job_title'],
@@ -158,7 +150,6 @@ class HrdKaryawanController extends Controller
             'sisa_cuti_tahun_lalu' => ['required', 'integer', 'min:0', 'max:60'],
             'kuota_cuti_tahun_berjalan' => ['required', 'integer', 'min:0', 'max:60'],
             'sisa_cuti_tahun_berjalan' => ['required', 'integer', 'min:0', 'max:60'],
-            'is_active' => ['nullable', 'boolean'],
         ], [
             'secondary_job_title.different' => 'Jabatan kedua harus berbeda dari jabatan utama.',
             'current_shift_choice.required_if' => 'Shift minggu ini (Pagi / Malam / Libur) wajib dipilih untuk jadwal Roster.',
@@ -170,12 +161,6 @@ class HrdKaryawanController extends Controller
             return back()->withErrors([
                 'sisa_cuti_tahun_lalu' => "Saat ini sudah melewati batas berlaku bulan {$monthName}; sisa cuti tahun lalu otomatis hangus (0) kecuali batas bulan dinaikkan terlebih dahulu.",
             ]);
-        }
-
-        $targetRole = Role::findOrFail($validated['role_id']);
-
-        if ((int) $karyawan->id === (int) Auth::id() && $targetRole->slug !== Role::SLUG_HRD) {
-            return back()->with('error', 'Anda tidak dapat menurunkan role HRD dari akun yang sedang Anda gunakan.');
         }
 
         $isRoster = $validated['schedule_type'] === User::SCHEDULE_ROSTER;
@@ -195,8 +180,7 @@ class HrdKaryawanController extends Controller
                 $secondaryJob = null;
             }
 
-            $lockedPayload = [
-                'role_id' => (int) $validated['role_id'],
+            $lockedUser->update([
                 'station_id' => ! empty($validated['station_id']) ? (int) $validated['station_id'] : null,
                 'job_title' => $validated['job_title'],
                 'secondary_job_title' => $secondaryJob,
@@ -209,83 +193,11 @@ class HrdKaryawanController extends Controller
                 'kuota_cuti_tahun_berjalan' => (int) $validated['kuota_cuti_tahun_berjalan'],
                 'sisa_cuti_tahun_berjalan' => (int) $validated['sisa_cuti_tahun_berjalan'],
                 'cuti_quota_year' => (int) now()->year,
-                'is_active' => $request->has('is_active') ? $request->boolean('is_active') : $lockedUser->is_active,
-            ];
-
-            if (array_key_exists('name', $validated)) {
-                $lockedPayload['name'] = trim((string) $validated['name']);
-            }
-            if (array_key_exists('nik', $validated)) {
-                $lockedPayload['nik'] = trim((string) $validated['nik']);
-            }
-            if (array_key_exists('gender', $validated)) {
-                $lockedPayload['gender'] = $validated['gender'];
-            }
-
-            $lockedUser->update($lockedPayload);
+            ]);
 
             $this->cutiService->syncUserSaldoTables($lockedUser);
         });
 
-        return back()->with('success', "Data profil, jadwal kerja, role, dan kuota cuti {$karyawan->name} berhasil diperbarui.");
-    }
-
-    public function resetPin(Request $request, User $karyawan): RedirectResponse
-    {
-        $validated = $request->validate([
-            'new_pin' => ['required', 'string', 'digits:6'],
-        ], [
-            'new_pin.required' => 'PIN baru 6 digit wajib diisi.',
-            'new_pin.digits' => 'PIN baru harus terdiri dari tepat 6 digit angka (0–9).',
-        ]);
-
-        $this->securityPinService->resetPinByAdmin($karyawan, (string) $validated['new_pin']);
-
-        return back()->with(
-            'success',
-            "PIN keamanan baru (6 digit) untuk {$karyawan->name} (NIK: {$karyawan->nik}) berhasil disimpan. Kata sandi dan riwayat pengajuan tetap aman."
-        );
-    }
-
-    public function resetPassword(Request $request, User $karyawan): RedirectResponse
-    {
-        $validated = $request->validate([
-            'new_password' => ['required', 'string', 'min:8', 'max:255'],
-        ], [
-            'new_password.required' => 'Password baru wajib diisi.',
-            'new_password.min' => 'Password baru minimal 8 karakter.',
-        ]);
-
-        $this->securityPinService->resetPasswordByAdmin($karyawan, (string) $validated['new_password'], Auth::id());
-
-        return back()->with(
-            'success',
-            "Password baru untuk {$karyawan->name} (NIK: {$karyawan->nik}) berhasil disimpan. PIN keamanan dan riwayat pengajuan tetap aman."
-        );
-    }
-
-    public function resetPasswordAndPin(Request $request, User $karyawan): RedirectResponse
-    {
-        $validated = $request->validate([
-            'new_password' => ['required', 'string', 'min:8', 'max:255'],
-            'new_pin' => ['required', 'string', 'digits:6'],
-        ], [
-            'new_password.required' => 'Password baru wajib diisi.',
-            'new_password.min' => 'Password baru minimal 8 karakter.',
-            'new_pin.required' => 'PIN baru 6 digit wajib diisi.',
-            'new_pin.digits' => 'PIN baru harus terdiri dari tepat 6 digit angka (0–9).',
-        ]);
-
-        $this->securityPinService->resetPasswordAndPinByAdmin(
-            $karyawan,
-            (string) $validated['new_password'],
-            (string) $validated['new_pin'],
-            Auth::id()
-        );
-
-        return back()->with(
-            'success',
-            "Password baru dan PIN keamanan 6 digit baru untuk {$karyawan->name} (NIK: {$karyawan->nik}) berhasil disimpan. Role serta riwayat Cuti/CAR/MPR tetap aman."
-        );
+        return back()->with('success', "Penempatan, jabatan, jadwal kerja, dan kuota cuti {$karyawan->name} berhasil diperbarui.");
     }
 }

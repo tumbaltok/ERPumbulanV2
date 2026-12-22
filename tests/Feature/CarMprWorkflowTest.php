@@ -5,6 +5,7 @@ namespace Tests\Feature;
 use App\Models\PengajuanCar;
 use App\Models\PengajuanMpr;
 use App\Models\Procurement;
+use App\Models\Role;
 use App\Models\Station;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -17,7 +18,12 @@ class CarMprWorkflowTest extends TestCase
     use RefreshDatabase;
 
     private User $yoga;
+
     private User $hrd;
+
+    private User $finance;
+
+    private User $procurement;
 
     protected function setUp(): void
     {
@@ -26,7 +32,7 @@ class CarMprWorkflowTest extends TestCase
         $stUmbulan = Station::where('kode_stasiun', 'UMBULAN')->firstOrFail();
         $stSurabaya = Station::where('kode_stasiun', 'MO_SBY')->firstOrFail();
 
-        $this->yoga = User::factory()->create([
+        $this->yoga = User::factory()->karyawanErp()->create([
             'nik' => 'EMP-2024001',
             'name' => 'Yoga',
             'job_title' => 'OPERATOR (Umbulan)',
@@ -39,6 +45,20 @@ class CarMprWorkflowTest extends TestCase
             'name' => 'Siti Rahmawati',
             'gender' => 'Perempuan',
             'station_id' => $stSurabaya->id,
+        ]);
+
+        $this->finance = User::factory()->finance()->create([
+            'nik' => 'FIN-2023001',
+            'name' => 'Iqbal Finance',
+            'gender' => 'Laki-laki',
+            'station_id' => $stSurabaya->id,
+        ]);
+
+        $this->procurement = User::factory()->procurement()->create([
+            'nik' => 'PRC-2023001',
+            'name' => 'Reki Procurement',
+            'gender' => 'Laki-laki',
+            'station_id' => $stUmbulan->id,
         ]);
     }
 
@@ -279,11 +299,11 @@ class CarMprWorkflowTest extends TestCase
         $this->actingAs($yoga)
             ->get(route('car.index'))
             ->assertOk()
-            ->assertSee('Ditolak HRD')
+            ->assertSee('Ditolak')
             ->assertSee('Upload Pengajuan Ulang', false)
             ->assertDontSee('Upload Form &amp; Ajukan', false);
 
-        // Upload scan hasil revisi barulah mengubah status ke Menunggu Approval HRD
+        // Upload scan hasil revisi barulah mengubah status ke Menunggu Validasi Tahap 1
         $this->actingAs($yoga)
             ->post(route('car.upload-scan', $car), [
                 'scan_dokumen' => UploadedFile::fake()->image('car_ttd_pimpinan_revisi.jpg'),
@@ -294,7 +314,7 @@ class CarMprWorkflowTest extends TestCase
         $this->assertSame(Procurement::STATUS_MENUNGGU_APPROVAL_HRD, $car->fresh()->status);
         $this->assertNull($car->fresh()->catatan_penolakan);
 
-        // HRD wajib memasukkan PIN keamanan 6 digit saat approve CAR
+        // HRD wajib memasukkan PIN keamanan 6 digit saat validasi tahap 1 CAR
         $this->actingAs($hrd)
             ->post(route('hrd.car.approve', $car), [
                 'verifikasi_ttd_pimpinan' => '1',
@@ -305,7 +325,7 @@ class CarMprWorkflowTest extends TestCase
 
         $this->assertSame(Procurement::STATUS_MENUNGGU_APPROVAL_HRD, $car->fresh()->status);
 
-        // Wajib centang verifikasi TTD pimpinan saat approve
+        // Wajib centang verifikasi TTD pimpinan saat validasi
         $this->actingAs($hrd)
             ->post(route('hrd.car.approve', $car), [
                 'catatan_hrd' => 'Lengkap',
@@ -316,19 +336,32 @@ class CarMprWorkflowTest extends TestCase
         $this->actingAs($hrd)
             ->post(route('hrd.car.approve', $car), [
                 'verifikasi_ttd_pimpinan' => '1',
-                'catatan_hrd' => 'Berkas CAR bertanda tangan pimpinan terkait lengkap & terverifikasi.',
+                'catatan_hrd' => 'Berkas CAR bertanda tangan pimpinan terkait lengkap & diketahui HRD.',
                 'security_pin' => '123456',
             ])
             ->assertRedirect(route('hrd.car.show', $car));
 
         $car->refresh();
-        $this->assertSame(Procurement::STATUS_APPROVED, $car->status);
+        $this->assertSame(Procurement::STATUS_MENUNGGU_PENCAIRAN_FINANCE, $car->status);
         $this->assertTrue($car->ttd_pimpinan_verified);
-        $this->assertSame($hrd->id, $car->hrd_validator_id);
-        $this->assertNotNull($car->hrd_approved_at);
+        $this->assertSame($hrd->id, $car->known_by_id);
+        $this->assertNotNull($car->known_at);
         $this->assertGreaterThan(0, $yoga->fresh()->unreadNotifications()->count());
 
-        // Setelah approved, data terkunci
+        // Tahap 2: Finance memproses pencairan dana CAR
+        $this->actingAs($this->finance)
+            ->post(route('hrd.car.disburse', $car), [
+                'finance_note' => 'Dana CAR dicairkan oleh Finance',
+                'security_pin' => '123456',
+            ])
+            ->assertRedirect(route('hrd.car.show', $car));
+
+        $car->refresh();
+        $this->assertSame(Procurement::STATUS_DICAIRKAN, $car->status);
+        $this->assertSame($this->finance->id, $car->finance_validator_id);
+        $this->assertNotNull($car->finance_disbursed_at);
+
+        // Setelah diproses/dicairkan, data terkunci
         $this->assertFalse($car->canEdit());
         $this->actingAs($yoga)
             ->get(route('car.show', $car))
@@ -345,8 +378,8 @@ class CarMprWorkflowTest extends TestCase
         Storage::fake('public');
 
         $yoga = $this->yoga;
-        $hrd = $this->hrd;
-        $otherUser = User::factory()->create();
+        $procurement = $this->procurement;
+        $otherUser = User::factory()->karyawanErp()->create();
 
         $this->actingAs($yoga)
             ->get(route('mpr.create'))
@@ -433,7 +466,7 @@ class CarMprWorkflowTest extends TestCase
         $this->actingAs($otherUser)->get(route('mpr.cetak', $mpr))->assertForbidden();
         $this->actingAs($yoga)->get(route('hrd.mpr.index'))->assertForbidden();
 
-        // 3. Upload scan bertanda tangan pimpinan terkait (wajib PIN) & Approve oleh HRD
+        // 3. Upload scan bertanda tangan pimpinan terkait (wajib PIN) -> langsung masuk Procurement
         $this->actingAs($yoga)
             ->post(route('mpr.upload-scan', $mpr), [
                 'scan_dokumen' => UploadedFile::fake()->create('mpr_signed_pimpinan.pdf', 300, 'application/pdf'),
@@ -441,20 +474,20 @@ class CarMprWorkflowTest extends TestCase
             ])
             ->assertRedirect(route('mpr.show', $mpr));
 
-        $this->assertSame(Procurement::STATUS_MENUNGGU_APPROVAL_HRD, $mpr->fresh()->status);
+        $this->assertSame(Procurement::STATUS_MENUNGGU_APPROVAL_PROCUREMENT, $mpr->fresh()->status);
 
-        // HRD wajib memasukkan PIN keamanan 6 digit saat reject MPR
-        $this->actingAs($hrd)
+        // Procurement wajib memasukkan PIN keamanan 6 digit saat reject MPR
+        $this->actingAs($procurement)
             ->post(route('hrd.mpr.reject', $mpr), [
                 'catatan_penolakan' => 'Spesifikasi tabung harap diperjelas.',
                 'security_pin' => '999999',
             ])
             ->assertSessionHasErrors('security_pin');
 
-        $this->assertSame(Procurement::STATUS_MENUNGGU_APPROVAL_HRD, $mpr->fresh()->status);
+        $this->assertSame(Procurement::STATUS_MENUNGGU_APPROVAL_PROCUREMENT, $mpr->fresh()->status);
 
-        // Simulasikan penolakan HRD lalu revisi formulir MPR
-        $this->actingAs($hrd)
+        // Simulasikan penolakan Procurement lalu revisi formulir MPR
+        $this->actingAs($procurement)
             ->post(route('hrd.mpr.reject', $mpr), [
                 'catatan_penolakan' => 'Spesifikasi tabung harap diperjelas.',
                 'security_pin' => '123456',
@@ -500,7 +533,7 @@ class CarMprWorkflowTest extends TestCase
         $this->actingAs($yoga)
             ->get(route('mpr.index'))
             ->assertOk()
-            ->assertSee('Ditolak HRD')
+            ->assertSee('Ditolak')
             ->assertSee('Upload Pengajuan Ulang', false)
             ->assertDontSee('Upload Form &amp; Ajukan', false);
 
@@ -511,36 +544,39 @@ class CarMprWorkflowTest extends TestCase
             ])
             ->assertRedirect(route('mpr.show', $mpr));
 
-        $this->assertSame(Procurement::STATUS_MENUNGGU_APPROVAL_HRD, $mpr->fresh()->status);
+        $this->assertSame(Procurement::STATUS_MENUNGGU_APPROVAL_PROCUREMENT, $mpr->fresh()->status);
         $this->assertNull($mpr->fresh()->catatan_penolakan);
 
-        $this->actingAs($hrd)->get(route('hrd.mpr.index'))->assertOk()->assertSee($mpr->nomor_pengajuan);
-        $this->actingAs($hrd)->get(route('hrd.mpr.show', $mpr))->assertOk()->assertSee('Refill Gas Klorin 900 Kg');
+        $this->actingAs($procurement)->get(route('hrd.mpr.index'))->assertOk()->assertSee($mpr->nomor_pengajuan);
+        $this->actingAs($procurement)->get(route('hrd.mpr.show', $mpr))->assertOk()->assertSee('Refill Gas Klorin 900 Kg');
 
-        // HRD wajib memasukkan PIN keamanan 6 digit saat approve MPR
-        $this->actingAs($hrd)
-            ->post(route('hrd.mpr.approve', $mpr), [
-                'verifikasi_ttd_pimpinan' => '1',
-                'catatan_hrd' => 'Disetujui sesuai approval Operation Manager & Direksi.',
+        // Procurement wajib memasukkan PIN keamanan 6 digit saat update status MPR
+        $this->actingAs($procurement)
+            ->post(route('hrd.mpr.status', $mpr), [
+                'target_status' => Procurement::STATUS_SUDAH_PO,
+                'po_number' => 'PO-2026-0001',
+                'procurement_note' => 'Disetujui sesuai approval Operation Manager & diterbitkan PO.',
                 'security_pin' => '000000',
             ])
             ->assertSessionHasErrors('security_pin');
 
-        $this->assertSame(Procurement::STATUS_MENUNGGU_APPROVAL_HRD, $mpr->fresh()->status);
+        $this->assertSame(Procurement::STATUS_MENUNGGU_APPROVAL_PROCUREMENT, $mpr->fresh()->status);
 
-        $this->actingAs($hrd)
-            ->post(route('hrd.mpr.approve', $mpr), [
-                'verifikasi_ttd_pimpinan' => '1',
-                'catatan_hrd' => 'Disetujui sesuai approval Operation Manager & Direksi.',
+        $this->actingAs($procurement)
+            ->post(route('hrd.mpr.status', $mpr), [
+                'target_status' => Procurement::STATUS_SUDAH_PO,
+                'po_number' => 'PO-2026-0001',
+                'procurement_note' => 'Disetujui sesuai approval Operation Manager & diterbitkan PO.',
                 'security_pin' => '123456',
             ])
             ->assertRedirect(route('hrd.mpr.show', $mpr));
 
         $mpr->refresh();
-        $this->assertSame(Procurement::STATUS_APPROVED, $mpr->status);
+        $this->assertSame(Procurement::STATUS_SUDAH_PO, $mpr->status);
         $this->assertTrue($mpr->ttd_pimpinan_verified);
-        $this->assertSame($hrd->id, $mpr->hrd_validator_id);
-        $this->assertNotNull($mpr->hrd_approved_at);
+        $this->assertSame($procurement->id, $mpr->procurement_validator_id);
+        $this->assertSame('PO-2026-0001', $mpr->po_number);
+        $this->assertNotNull($mpr->po_issued_at);
 
         // Setelah approved, data MPR terkunci
         $this->assertFalse($mpr->canEdit());
@@ -576,5 +612,117 @@ class CarMprWorkflowTest extends TestCase
         $this->actingAs($yoga)->get(route('car.index'))->assertOk();
         $this->actingAs($yoga)->get(route('mpr.index'))->assertOk();
         $this->actingAs($yoga)->get(route('dashboard'))->assertOk()->assertSee($mpr->nomor_pengajuan);
+    }
+
+    public function test_dashboard_separates_recent_car_and_mpr_history_by_module_and_role_permissions(): void
+    {
+        $yoga = $this->yoga;
+        $otherUser = User::factory()->karyawanErp()->create();
+
+        $car = PengajuanCar::create([
+            'nomor_pengajuan' => '0001 / META / PAS / CAR / XII / 2026',
+            'user_id' => $yoga->id,
+            'tanggal_pengajuan' => '2026-12-01',
+            'priority' => 'Normal',
+            'receiving_account' => 'Kas Operasional',
+            'alasan_pembelian' => 'Pembelian Material Kimia',
+            'status' => Procurement::STATUS_DICAIRKAN,
+        ]);
+        $car->details()->create([
+            'nama_barang' => 'PAC Cair',
+            'jumlah' => 2,
+            'satuan' => 'Drum',
+            'estimasi_harga' => 500000,
+            'ongkir' => 0,
+            'total_harga' => 1000000,
+        ]);
+
+        // Buat 6 pengajuan MPR yang lebih baru dari CAR di atas agar terbukti query terpisah
+        $mprs = [];
+        for ($i = 1; $i <= 6; $i++) {
+            $num = str_pad((string) $i, 4, '0', STR_PAD_LEFT);
+            $mpr = PengajuanMpr::create([
+                'nomor_pengajuan' => "{$num} / META / PAS / MPR / XII / 2026",
+                'user_id' => $yoga->id,
+                'tanggal_pengajuan' => sprintf('2026-12-%02d', 10 + $i),
+                'priority' => $i === 6 ? Procurement::PRIORITY_URGENT : Procurement::PRIORITY_NORMAL,
+                'department' => 'Operasional',
+                'delivery_point' => 'IPA Umbulan',
+                'keperluan_urgensi' => "Kebutuhan Sparepart #{$i}",
+                'status' => $i === 6 ? Procurement::STATUS_SUDAH_PO : Procurement::STATUS_MENUNGGU_APPROVAL_PROCUREMENT,
+                'po_number' => $i === 6 ? 'PO-MPR-999' : null,
+            ]);
+            // Pastikan urutan timestamp jelas berbeda agar latest() deterministik
+            $ts = now()->subDays(10 - $i);
+            PengajuanMpr::where('id', $mpr->id)->update(['created_at' => $ts, 'updated_at' => $ts]);
+            $mprs[] = $mpr;
+        }
+        PengajuanCar::where('id', $car->id)->update([
+            'created_at' => now()->subDays(20),
+            'updated_at' => now()->subDays(20),
+        ]);
+
+        // Pengajuan milik user lain tidak boleh muncul di dashboard Yoga
+        $otherCar = PengajuanCar::create([
+            'nomor_pengajuan' => '0999 / META / PAS / CAR / XII / 2026',
+            'user_id' => $otherUser->id,
+            'tanggal_pengajuan' => '2026-12-20',
+            'priority' => 'Normal',
+            'receiving_account' => 'Kas',
+            'alasan_pembelian' => 'Milik Orang Lain',
+            'status' => Procurement::STATUS_DRAFT,
+        ]);
+
+        $response = $this->actingAs($yoga)->get(route('dashboard'));
+        $response->assertOk()
+            ->assertSee('Pengajuan CAR Terbaru Anda')
+            ->assertSee('Pengajuan MPR Terbaru Anda')
+            ->assertDontSee('Pengajuan CAR &amp; MPR Terbaru Anda', false)
+            ->assertDontSee('Pengajuan CAR & MPR Terbaru Anda', false)
+            ->assertSee($car->nomor_pengajuan)
+            ->assertSee('Pembelian Material Kimia')
+            ->assertSee('Rp1.000.000')
+            ->assertSee($mprs[5]->nomor_pengajuan)
+            ->assertSee($mprs[1]->nomor_pengajuan)
+            ->assertDontSee($mprs[0]->nomor_pengajuan)
+            ->assertSee('PO: PO-MPR-999')
+            ->assertDontSee($otherCar->nomor_pengajuan);
+
+        // Role 1 (karyawan: tidak bisa ajukan CAR maupun MPR) tidak melihat kedua kartu
+        $role1 = User::factory()->create();
+        $this->actingAs($role1)->get(route('dashboard'))
+            ->assertOk()
+            ->assertDontSee('Pengajuan CAR Terbaru Anda')
+            ->assertDontSee('Pengajuan MPR Terbaru Anda');
+
+        // Custom role hanya CAR
+        $carOnlyRole = Role::create([
+            'role_name' => 'Custom CAR Only',
+            'slug' => 'custom_car_only',
+            'level' => '2',
+            'can_submit_cuti' => true,
+            'can_submit_car' => true,
+            'can_submit_mpr' => false,
+        ]);
+        $carOnlyUser = User::factory()->create(['role_id' => $carOnlyRole->id]);
+        $this->actingAs($carOnlyUser)->get(route('dashboard'))
+            ->assertOk()
+            ->assertSee('Pengajuan CAR Terbaru Anda')
+            ->assertDontSee('Pengajuan MPR Terbaru Anda');
+
+        // Custom role hanya MPR
+        $mprOnlyRole = Role::create([
+            'role_name' => 'Custom MPR Only',
+            'slug' => 'custom_mpr_only',
+            'level' => '2',
+            'can_submit_cuti' => true,
+            'can_submit_car' => false,
+            'can_submit_mpr' => true,
+        ]);
+        $mprOnlyUser = User::factory()->create(['role_id' => $mprOnlyRole->id]);
+        $this->actingAs($mprOnlyUser)->get(route('dashboard'))
+            ->assertOk()
+            ->assertDontSee('Pengajuan CAR Terbaru Anda')
+            ->assertSee('Pengajuan MPR Terbaru Anda');
     }
 }

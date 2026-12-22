@@ -19,7 +19,7 @@
                 </div>
                 <div>
                     <h1 class="text-xl sm:text-2xl font-black text-slate-800 dark:text-slate-100 tracking-tight">Daftar & Status Pengajuan MPR</h1>
-                    <p class="text-xs sm:text-sm text-slate-500 dark:text-slate-400">Buat Material/Service Procurement Request, cetak form untuk TTD pimpinan terkait, lalu unggah scan untuk review HRD.</p>
+                    <p class="text-xs sm:text-sm text-slate-500 dark:text-slate-400">Buat Material/Service Procurement Request, cetak form untuk TTD pimpinan terkait, lalu unggah scan untuk diproses Procurement.</p>
                 </div>
             </div>
         </div>
@@ -41,11 +41,11 @@
             <h3 class="text-2xl font-black text-amber-600 mt-1">{{ $summary['menunggu_upload'] }}</h3>
         </div>
         <div class="bg-white dark:bg-slate-800 rounded-2xl p-4 border border-slate-200/80 dark:border-slate-700">
-            <p class="text-[11px] font-bold text-slate-400 uppercase">Menunggu HRD</p>
+            <p class="text-[11px] font-bold text-slate-400 uppercase">Proses Procurement</p>
             <h3 class="text-2xl font-black text-indigo-600 mt-1">{{ $summary['menunggu_hrd'] }}</h3>
         </div>
         <div class="bg-white dark:bg-slate-800 rounded-2xl p-4 border border-slate-200/80 dark:border-slate-700">
-            <p class="text-[11px] font-bold text-slate-400 uppercase">Disetujui HRD</p>
+            <p class="text-[11px] font-bold text-slate-400 uppercase">Sudah di-PO / Selesai</p>
             <h3 class="text-2xl font-black text-emerald-600 mt-1">{{ $summary['approved'] }}</h3>
         </div>
     </div>
@@ -57,8 +57,10 @@
                     $tabs = [
                         'all' => 'Semua',
                         'menunggu_upload_ttd' => 'Perlu Upload TTD',
-                        'menunggu_approval_hrd' => 'Menunggu HRD',
-                        'approved' => 'Disetujui',
+                        'menunggu_approval_procurement' => 'Menunggu Procurement',
+                        'diproses_procurement' => 'Diproses',
+                        'sudah_po' => 'Sudah di-PO',
+                        'selesai' => 'Selesai',
                         'rejected' => 'Ditolak',
                     ];
                 @endphp
@@ -84,13 +86,6 @@
                 </thead>
                 <tbody class="divide-y divide-slate-100 dark:divide-slate-700 text-xs">
                     @forelse($daftarMpr as $item)
-                        @php
-                            $prioColor = match($item->priority) {
-                                'Emergency' => 'bg-rose-100 text-rose-800 border-rose-200',
-                                'Urgent' => 'bg-amber-100 text-amber-800 border-amber-200',
-                                default => 'bg-slate-100 text-slate-700 border-slate-200',
-                            };
-                        @endphp
                         <tr class="hover:bg-sky-50/40 dark:hover:bg-slate-700/40 transition-colors">
                             <td class="px-6 py-4 align-middle whitespace-nowrap">
                                 <a href="{{ route('mpr.show', $item) }}" class="font-mono font-bold text-slate-800 dark:text-slate-100 hover:text-indigo-600 hover:underline block">{{ $item->nomor_pengajuan }}</a>
@@ -103,12 +98,15 @@
                                 <p class="text-[11px] text-slate-500 mt-0.5 max-w-md truncate">{{ $item->keperluan_urgensi }}</p>
                             </td>
                             <td class="px-6 py-4 align-middle text-center whitespace-nowrap">
-                                <span class="inline-block px-2.5 py-0.5 rounded-lg border text-[10px] font-black uppercase {{ $prioColor }}">
+                                <span class="inline-block px-2.5 py-0.5 rounded-lg border text-[10px] font-black uppercase {{ $item->priorityBadgeClass() }}">
                                     {{ $item->priority ?? 'Normal' }}
                                 </span>
                             </td>
                             <td class="px-6 py-4 align-middle text-center whitespace-nowrap">
-                                @include('cuti.partials.status-badge', ['status' => $item->status, 'uploadLabel' => 'Menunggu Upload TTD Pimpinan'])
+                                @include('cuti.partials.status-badge', ['status' => $item->status, 'uploadLabel' => 'Menunggu Upload TTD Pimpinan', 'pendingLabel' => 'Menunggu Review Procurement'])
+                                @if($item->po_number)
+                                    <span class="block text-[10px] font-mono font-bold text-teal-600 mt-1">PO: {{ $item->po_number }}</span>
+                                @endif
                             </td>
                             <td class="px-6 py-4 align-middle text-center whitespace-nowrap">
                                 @include('partials.pengajuan-actions', [

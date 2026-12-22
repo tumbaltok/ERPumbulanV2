@@ -21,34 +21,148 @@ return new class extends Migration
      */
     public function up(): void
     {
-        // 1. Master 2 Roles (User / Karyawan & Staff HRD)
+        // 1. Master 6 Roles (Level 1, 2, 3.1 HRD, 3.2 Finance, 3.3 Procurement, 4 Administrator)
         $roleKaryawan = Role::updateOrCreate(
             ['slug' => Role::SLUG_KARYAWAN],
             [
-                'role_name' => 'Karyawan',
-                'description' => 'User / Karyawan pemohon pengajuan cuti dan ijin kerja.',
+                'role_name' => 'Karyawan - Cuti (Role 1)',
+                'level' => Role::LEVEL_1,
+                'description' => 'Karyawan Level 1: hanya dapat melakukan pengajuan Cuti / Ijin.',
                 'can_approve_hrd' => false,
                 'is_supervisor' => false,
+                'can_submit_cuti' => true,
+                'can_submit_car' => false,
+                'can_submit_mpr' => false,
+                'can_review_cuti' => false,
+                'can_review_car' => false,
+                'can_disburse_car' => false,
+                'can_review_mpr' => false,
+                'can_manage_schedule' => false,
+                'can_manage_accounts' => false,
+                'can_manage_traffic' => false,
+                'is_super_admin' => false,
+            ]
+        );
+
+        Role::updateOrCreate(
+            ['slug' => Role::SLUG_KARYAWAN_ERP],
+            [
+                'role_name' => 'Karyawan - Cuti, CAR & MPR (Role 2)',
+                'level' => Role::LEVEL_2,
+                'description' => 'Karyawan Level 2: dapat melakukan pengajuan Cuti, CAR, dan MPR.',
+                'can_approve_hrd' => false,
+                'is_supervisor' => false,
+                'can_submit_cuti' => true,
+                'can_submit_car' => true,
+                'can_submit_mpr' => true,
+                'can_review_cuti' => false,
+                'can_review_car' => false,
+                'can_disburse_car' => false,
+                'can_review_mpr' => false,
+                'can_manage_schedule' => false,
+                'can_manage_accounts' => false,
+                'can_manage_traffic' => false,
+                'is_super_admin' => false,
             ]
         );
 
         $roleHrd = Role::updateOrCreate(
             ['slug' => Role::SLUG_HRD],
             [
-                'role_name' => 'Staff HRD',
-                'description' => 'Staff HRD / SDM yang memverifikasi scan form cuti, mengelola karyawan, jadwal, libur, dan laporan.',
+                'role_name' => 'Admin HRD (Role 3.1)',
+                'level' => Role::LEVEL_3_HRD,
+                'description' => 'Admin HRD (3.1): review & approval Cuti, validasi CAR tahap 1, manajemen jadwal & kuota, hari libur, serta laporan Cuti & CAR.',
                 'can_approve_hrd' => true,
                 'is_supervisor' => false,
+                'can_submit_cuti' => true,
+                'can_submit_car' => true,
+                'can_submit_mpr' => true,
+                'can_review_cuti' => true,
+                'can_review_car' => true,
+                'can_disburse_car' => false,
+                'can_review_mpr' => false,
+                'can_manage_schedule' => true,
+                'can_manage_accounts' => false,
+                'can_manage_traffic' => false,
+                'is_super_admin' => false,
             ]
         );
 
-        // Migrasi aman jika ada database lama yang masih menyimpan role tambahan (atasan / admin)
-        $obsoleteRoleIds = Role::whereNotIn('slug', [Role::SLUG_KARYAWAN, Role::SLUG_HRD])->pluck('id', 'slug');
+        Role::updateOrCreate(
+            ['slug' => Role::SLUG_FINANCE],
+            [
+                'role_name' => 'Admin Finance (Role 3.2)',
+                'level' => Role::LEVEL_3_FINANCE,
+                'description' => 'Admin Finance (3.2): memproses pencairan CAR yang sudah diketahui tahap 1, upload bukti transfer / notif, serta laporan CAR.',
+                'can_approve_hrd' => false,
+                'is_supervisor' => false,
+                'can_submit_cuti' => true,
+                'can_submit_car' => true,
+                'can_submit_mpr' => true,
+                'can_review_cuti' => false,
+                'can_review_car' => false,
+                'can_disburse_car' => true,
+                'can_review_mpr' => false,
+                'can_manage_schedule' => false,
+                'can_manage_accounts' => false,
+                'can_manage_traffic' => false,
+                'is_super_admin' => false,
+            ]
+        );
+
+        Role::updateOrCreate(
+            ['slug' => Role::SLUG_PROCUREMENT],
+            [
+                'role_name' => 'Admin Procurement (Role 3.3)',
+                'level' => Role::LEVEL_3_PROCUREMENT,
+                'description' => 'Admin Procurement (3.3): review pengajuan MPR, update status PO / selesai, serta laporan MPR.',
+                'can_approve_hrd' => false,
+                'is_supervisor' => false,
+                'can_submit_cuti' => true,
+                'can_submit_car' => true,
+                'can_submit_mpr' => true,
+                'can_review_cuti' => false,
+                'can_review_car' => false,
+                'can_disburse_car' => false,
+                'can_review_mpr' => true,
+                'can_manage_schedule' => false,
+                'can_manage_accounts' => false,
+                'can_manage_traffic' => false,
+                'is_super_admin' => false,
+            ]
+        );
+
+        $roleAdmin = Role::updateOrCreate(
+            ['slug' => Role::SLUG_ADMIN],
+            [
+                'role_name' => 'Administrator (Role 4)',
+                'level' => Role::LEVEL_4,
+                'description' => 'Full Administrator (Role 4): akses penuh seluruh fitur termasuk Settingan Akun Karyawan & Pengaturan Alur Traffic.',
+                'can_approve_hrd' => true,
+                'is_supervisor' => false,
+                'can_submit_cuti' => true,
+                'can_submit_car' => true,
+                'can_submit_mpr' => true,
+                'can_review_cuti' => true,
+                'can_review_car' => true,
+                'can_disburse_car' => true,
+                'can_review_mpr' => true,
+                'can_manage_schedule' => true,
+                'can_manage_accounts' => true,
+                'can_manage_traffic' => true,
+                'is_super_admin' => true,
+            ]
+        );
+
+        // Migrasi aman jika ada database lama yang masih menyimpan role usang
+        $obsoleteRoleIds = Role::whereNotIn('slug', Role::ALL_SLUGS)->pluck('id', 'slug');
         foreach ($obsoleteRoleIds as $slug => $oldRoleId) {
-            $replacementId = $slug === 'admin' ? $roleHrd->id : $roleKaryawan->id;
+            $replacementId = in_array($slug, ['superadmin', 'super_admin'], true)
+                ? $roleAdmin->id
+                : $roleKaryawan->id;
             User::where('role_id', $oldRoleId)->update(['role_id' => $replacementId]);
         }
-        Role::whereNotIn('slug', [Role::SLUG_KARYAWAN, Role::SLUG_HRD])->delete();
+        Role::whereNotIn('slug', Role::ALL_SLUGS)->delete();
 
         // 2. Master Stations
         Station::updateOrCreate(

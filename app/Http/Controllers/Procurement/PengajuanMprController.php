@@ -27,7 +27,7 @@ class PengajuanMprController extends BaseProcurementController
         $user = Auth::user();
         $statusFilter = $request->query('status', 'all');
 
-        $query = PengajuanMpr::with(['details', 'hrdValidator'])
+        $query = PengajuanMpr::with(['details', 'hrdValidator', 'procurementValidator'])
             ->where('user_id', $user->id)
             ->latest();
 
@@ -113,7 +113,7 @@ class PengajuanMprController extends BaseProcurementController
     public function show(PengajuanMpr $mpr): View
     {
         $this->authorizeView($mpr);
-        $mpr->load(['user.role', 'user.station', 'details', 'hrdValidator.role']);
+        $mpr->load(['user.role', 'user.station', 'details', 'hrdValidator.role', 'procurementValidator.role']);
 
         return view('mpr.show', compact('mpr'));
     }
@@ -248,7 +248,7 @@ class PengajuanMprController extends BaseProcurementController
 
         $pdf = Pdf::loadView('mpr.mprcetak', $this->preparePrintViewData($mpr, isPdf: true))
             ->setPaper('a4', 'portrait');
-        $safeName = 'Formulir-MPR-' . preg_replace('/[^A-Za-z0-9\-_]/', '_', $mpr->nomor_pengajuan) . '.pdf';
+        $safeName = 'Formulir-MPR-'.preg_replace('/[^A-Za-z0-9\-_]/', '_', $mpr->nomor_pengajuan).'.pdf';
 
         return $pdf->stream($safeName);
     }
@@ -288,7 +288,7 @@ class PengajuanMprController extends BaseProcurementController
     }
 
     /**
-     * @param array<int, array<string, mixed>> $items
+     * @param  array<int, array<string, mixed>>  $items
      * @return array<int, array<string, mixed>>
      */
     private function prepareMprItems(array $items): array

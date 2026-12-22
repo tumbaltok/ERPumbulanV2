@@ -16,9 +16,7 @@ use Symfony\Component\HttpFoundation\BinaryFileResponse;
 
 abstract class BaseProcurementController extends Controller
 {
-    public function __construct(protected ProcurementService $procurementService)
-    {
-    }
+    public function __construct(protected ProcurementService $procurementService) {}
 
     protected function authorizeOwner(Procurement $item, string $message = 'Anda tidak memiliki hak akses pada pengajuan ini.'): User
     {
@@ -38,7 +36,11 @@ abstract class BaseProcurementController extends Controller
         $user = Auth::user();
 
         $isOwner = (int) $item->user_id === (int) $user->id;
-        if (! $isOwner && ! $user->isHrd()) {
+        $canReview = $item->isCar
+            ? $user->canAccessCarReview()
+            : $user->canReviewMpr();
+
+        if (! $isOwner && ! $canReview) {
             abort(403, 'Anda tidak memiliki wewenang untuk mengakses dokumen pengajuan ini.');
         }
 
@@ -62,9 +64,11 @@ abstract class BaseProcurementController extends Controller
             return back()->with('error', $e->getMessage());
         }
 
+        $targetLabel = $item->isCar ? 'Antrean Validasi Tahap 1' : 'Procurement';
+
         return redirect()
             ->route($showRouteName, $item)
-            ->with('success', "Scan {$item->tipe} yang telah disetujui pimpinan berhasil diunggah dan diajukan ke Staff HRD untuk direview.");
+            ->with('success', "Scan {$item->tipe} yang telah disetujui pimpinan berhasil diunggah dan diajukan ke {$targetLabel}.");
     }
 
     protected function serveStoredFile(
@@ -88,7 +92,7 @@ abstract class BaseProcurementController extends Controller
     }
 
     /**
-     * @param array<int, string|null> $extraPaths
+     * @param  array<int, string|null>  $extraPaths
      */
     protected function handleDestroy(
         Procurement $item,
@@ -146,16 +150,24 @@ abstract class BaseProcurementController extends Controller
             ->where('tipe', $tipe)
             ->where('user_id', $userId);
 
+        $pendingStatuses = $tipe === Procurement::TYPE_CAR
+            ? [Procurement::STATUS_MENUNGGU_APPROVAL_HRD, Procurement::STATUS_MENUNGGU_PENCAIRAN_FINANCE]
+            : [Procurement::STATUS_MENUNGGU_APPROVAL_PROCUREMENT, Procurement::STATUS_MENUNGGU_APPROVAL_HRD, Procurement::STATUS_DIPROSES_PROCUREMENT];
+
+        $approvedStatuses = $tipe === Procurement::TYPE_CAR
+            ? [Procurement::STATUS_DICAIRKAN, Procurement::STATUS_APPROVED]
+            : [Procurement::STATUS_SUDAH_PO, Procurement::STATUS_SELESAI, Procurement::STATUS_APPROVED];
+
         return [
             'total' => (clone $base)->count(),
             'menunggu_upload' => (clone $base)
                 ->whereIn('status', [Procurement::STATUS_DRAFT, Procurement::STATUS_MENUNGGU_UPLOAD_TTD])
                 ->count(),
             'menunggu_hrd' => (clone $base)
-                ->where('status', Procurement::STATUS_MENUNGGU_APPROVAL_HRD)
+                ->whereIn('status', $pendingStatuses)
                 ->count(),
             'approved' => (clone $base)
-                ->where('status', Procurement::STATUS_APPROVED)
+                ->whereIn('status', $approvedStatuses)
                 ->count(),
         ];
     }

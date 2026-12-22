@@ -62,27 +62,52 @@
 <body class="bg-slate-50 dark:bg-slate-950 h-screen overflow-hidden text-slate-800 dark:text-slate-100 flex transition-colors duration-200">
     @php
         $authUser = Auth::user();
-        $isHrd = $authUser?->isHrd() ?? false;
-        $hrdPendingBadge = $isHrd
+        $canSubmitCuti = $authUser?->canSubmitCuti() ?? false;
+        $canSubmitCar = $authUser?->canSubmitCar() ?? false;
+        $canSubmitMpr = $authUser?->canSubmitMpr() ?? false;
+
+        $canReviewCuti = $authUser?->canReviewCuti() ?? false;
+        $canReviewCarStage1 = $authUser?->canReviewCarStage1() ?? false;
+        $canDisburseCar = $authUser?->canDisburseCar() ?? false;
+        $canAccessCarReview = $authUser?->canAccessCarReview() ?? false;
+        $canReviewMpr = $authUser?->canReviewMpr() ?? false;
+        $canManageSchedule = $authUser?->canManageSchedule() ?? false;
+        $canManageAccounts = $authUser?->canManageAccounts() ?? false;
+        $canManageTraffic = $authUser?->canManageTraffic() ?? false;
+        $canViewReports = $authUser?->canViewReports() ?? false;
+        $hasAnyReviewMenu = $authUser?->hasAnyReviewMenu() ?? false;
+        $hasAnyAdminMenu = $authUser?->hasAnyAdminMenu() ?? false;
+
+        $hrdPendingBadge = $canReviewCuti
             ? \App\Models\PengajuanCuti::where('status', \App\Models\PengajuanCuti::STATUS_MENUNGGU_APPROVAL_HRD)->count()
             : 0;
-        $myUploadPendingBadge = $authUser
+        $myUploadPendingBadge = ($authUser && $canSubmitCuti)
             ? \App\Models\PengajuanCuti::where('user_id', $authUser->id)
                 ->whereIn('status', [\App\Models\PengajuanCuti::STATUS_DRAFT, \App\Models\PengajuanCuti::STATUS_MENUNGGU_UPLOAD_TTD])
                 ->count()
             : 0;
-        $hrdCarPendingBadge = $isHrd
-            ? \App\Models\PengajuanCar::where('status', \App\Models\Procurement::STATUS_MENUNGGU_APPROVAL_HRD)->count()
+
+        $hrdCarPendingBadge = 0;
+        if ($canReviewCarStage1) {
+            $hrdCarPendingBadge += \App\Models\PengajuanCar::where('status', \App\Models\Procurement::STATUS_MENUNGGU_APPROVAL_HRD)->count();
+        }
+        if ($canDisburseCar) {
+            $hrdCarPendingBadge += \App\Models\PengajuanCar::where('status', \App\Models\Procurement::STATUS_MENUNGGU_PENCAIRAN_FINANCE)->count();
+        }
+
+        $hrdMprPendingBadge = $canReviewMpr
+            ? \App\Models\PengajuanMpr::whereIn('status', [
+                \App\Models\Procurement::STATUS_MENUNGGU_APPROVAL_PROCUREMENT,
+                \App\Models\Procurement::STATUS_MENUNGGU_APPROVAL_HRD,
+            ])->count()
             : 0;
-        $hrdMprPendingBadge = $isHrd
-            ? \App\Models\PengajuanMpr::where('status', \App\Models\Procurement::STATUS_MENUNGGU_APPROVAL_HRD)->count()
-            : 0;
-        $myCarPendingBadge = $authUser
+
+        $myCarPendingBadge = ($authUser && $canSubmitCar)
             ? \App\Models\PengajuanCar::where('user_id', $authUser->id)
                 ->whereIn('status', [\App\Models\Procurement::STATUS_DRAFT, \App\Models\Procurement::STATUS_MENUNGGU_UPLOAD_TTD])
                 ->count()
             : 0;
-        $myMprPendingBadge = $authUser
+        $myMprPendingBadge = ($authUser && $canSubmitMpr)
             ? \App\Models\PengajuanMpr::where('user_id', $authUser->id)
                 ->whereIn('status', [\App\Models\Procurement::STATUS_DRAFT, \App\Models\Procurement::STATUS_MENUNGGU_UPLOAD_TTD])
                 ->count()
@@ -105,11 +130,11 @@
                         <img src="{{ asset('images/iconfav.png') }}" alt="Logo META" class="w-full h-full object-contain rounded-full">
                     </div>
                     <div class="min-w-0">
-                        <h2 class="font-extrabold tracking-wide text-xs text-slate-800 dark:text-white leading-tight truncate">
-                            META UMBULAN
+                        <h2 class="font-extrabold tracking-wide text-[11px] text-slate-800 dark:text-white leading-tight">
+                            META Adhya Tirta Umbulan
                         </h2>
                         <span class="text-[9px] font-bold tracking-widest text-sky-600 dark:text-sky-400 uppercase block mt-0.5">
-                            ERP CUTI, CAR &amp; MPR
+                            ERP
                         </span>
                     </div>
                 </a>
@@ -138,223 +163,267 @@
                     </div>
                 </a>
 
-                <div class="px-2 pt-3 pb-1">
-                    <span class="text-[10px] font-bold tracking-wider text-slate-400 uppercase flex items-center gap-2">
-                        <span>Fasilitas Cuti</span>
-                        <span class="flex-1 h-px bg-slate-200 dark:bg-slate-800"></span>
-                    </span>
-                </div>
-
-                @php $isCutiCreate = request()->routeIs('cuti.create'); @endphp
-                <a href="{{ route('cuti.create') }}"
-                   class="flex items-center justify-between px-3 py-2.5 rounded-2xl text-[13px] transition-all {{ $isCutiCreate ? 'bg-sky-500/10 text-sky-700 dark:text-sky-200 font-bold border border-sky-300/80 dark:border-sky-500/30' : 'text-slate-600 dark:text-slate-400 hover:bg-slate-100/90 dark:hover:bg-slate-800/70 font-medium' }}">
-                    <div class="flex items-center space-x-3">
-                        <div class="w-9 h-9 rounded-xl flex items-center justify-center {{ $isCutiCreate ? 'bg-gradient-to-br from-sky-500 to-cyan-600 text-white shadow-md shadow-sky-500/25' : 'bg-slate-100 dark:bg-slate-800 text-slate-500' }}">
-                            <i class="fa-solid fa-calendar-plus text-sm"></i>
-                        </div>
-                        <span>Ajukan Cuti / Ijin</span>
-                    </div>
-                </a>
-
-                @php $isCutiList = request()->routeIs('cuti.index') || request()->routeIs('cuti.show') || request()->routeIs('cuti.edit'); @endphp
-                <a href="{{ route('cuti.index') }}"
-                   class="flex items-center justify-between px-3 py-2.5 rounded-2xl text-[13px] transition-all {{ $isCutiList ? 'bg-sky-500/10 text-sky-700 dark:text-sky-200 font-bold border border-sky-300/80 dark:border-sky-500/30' : 'text-slate-600 dark:text-slate-400 hover:bg-slate-100/90 dark:hover:bg-slate-800/70 font-medium' }}">
-                    <div class="flex items-center space-x-3">
-                        <div class="w-9 h-9 rounded-xl flex items-center justify-center {{ $isCutiList ? 'bg-gradient-to-br from-sky-500 to-cyan-600 text-white shadow-md shadow-sky-500/25' : 'bg-slate-100 dark:bg-slate-800 text-slate-500' }}">
-                            <i class="fa-solid fa-folder-open text-sm"></i>
-                        </div>
-                        <span>Pengajuan Saya</span>
-                    </div>
-                    @if($myUploadPendingBadge > 0)
-                        <span class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-amber-500 text-white">{{ $myUploadPendingBadge }}</span>
-                    @endif
-                </a>
-
-                <div class="px-2 pt-3 pb-1">
-                    <span class="text-[10px] font-bold tracking-wider text-slate-400 uppercase flex items-center gap-2">
-                        <span>Pengajuan CAR</span>
-                        <span class="flex-1 h-px bg-slate-200 dark:bg-slate-800"></span>
-                    </span>
-                </div>
-
-                @php $isCarCreate = request()->routeIs('car.create'); @endphp
-                <a href="{{ route('car.create') }}"
-                   class="flex items-center justify-between px-3 py-2.5 rounded-2xl text-[13px] transition-all {{ $isCarCreate ? 'bg-teal-500/10 text-teal-700 dark:text-teal-200 font-bold border border-teal-300/80 dark:border-teal-500/30' : 'text-slate-600 dark:text-slate-400 hover:bg-slate-100/90 dark:hover:bg-slate-800/70 font-medium' }}">
-                    <div class="flex items-center space-x-3">
-                        <div class="w-9 h-9 rounded-xl flex items-center justify-center {{ $isCarCreate ? 'bg-gradient-to-br from-teal-500 to-cyan-600 text-white shadow-md shadow-teal-500/25' : 'bg-slate-100 dark:bg-slate-800 text-slate-500' }}">
-                            <i class="fa-solid fa-file-invoice-dollar text-sm"></i>
-                        </div>
-                        <span>Ajukan CAR</span>
-                    </div>
-                </a>
-
-                @php $isCarList = request()->routeIs('car.index') || request()->routeIs('car.show') || request()->routeIs('car.edit'); @endphp
-                <a href="{{ route('car.index') }}"
-                   class="flex items-center justify-between px-3 py-2.5 rounded-2xl text-[13px] transition-all {{ $isCarList ? 'bg-teal-500/10 text-teal-700 dark:text-teal-200 font-bold border border-teal-300/80 dark:border-teal-500/30' : 'text-slate-600 dark:text-slate-400 hover:bg-slate-100/90 dark:hover:bg-slate-800/70 font-medium' }}">
-                    <div class="flex items-center space-x-3">
-                        <div class="w-9 h-9 rounded-xl flex items-center justify-center {{ $isCarList ? 'bg-gradient-to-br from-teal-500 to-cyan-600 text-white shadow-md shadow-teal-500/25' : 'bg-slate-100 dark:bg-slate-800 text-slate-500' }}">
-                            <i class="fa-solid fa-receipt text-sm"></i>
-                        </div>
-                        <span>Pengajuan CAR Saya</span>
-                    </div>
-                    @if($myCarPendingBadge > 0)
-                        <span class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-amber-500 text-white">{{ $myCarPendingBadge }}</span>
-                    @endif
-                </a>
-
-                <div class="px-2 pt-3 pb-1">
-                    <span class="text-[10px] font-bold tracking-wider text-slate-400 uppercase flex items-center gap-2">
-                        <span>Pengajuan MPR</span>
-                        <span class="flex-1 h-px bg-slate-200 dark:bg-slate-800"></span>
-                    </span>
-                </div>
-
-                @php $isMprCreate = request()->routeIs('mpr.create'); @endphp
-                <a href="{{ route('mpr.create') }}"
-                   class="flex items-center justify-between px-3 py-2.5 rounded-2xl text-[13px] transition-all {{ $isMprCreate ? 'bg-indigo-500/10 text-indigo-700 dark:text-indigo-200 font-bold border border-indigo-300/80 dark:border-indigo-500/30' : 'text-slate-600 dark:text-slate-400 hover:bg-slate-100/90 dark:hover:bg-slate-800/70 font-medium' }}">
-                    <div class="flex items-center space-x-3">
-                        <div class="w-9 h-9 rounded-xl flex items-center justify-center {{ $isMprCreate ? 'bg-gradient-to-br from-indigo-500 to-sky-600 text-white shadow-md shadow-indigo-500/25' : 'bg-slate-100 dark:bg-slate-800 text-slate-500' }}">
-                            <i class="fa-solid fa-boxes-packing text-sm"></i>
-                        </div>
-                        <span>Ajukan MPR</span>
-                    </div>
-                </a>
-
-                @php $isMprList = request()->routeIs('mpr.index') || request()->routeIs('mpr.show') || request()->routeIs('mpr.edit'); @endphp
-                <a href="{{ route('mpr.index') }}"
-                   class="flex items-center justify-between px-3 py-2.5 rounded-2xl text-[13px] transition-all {{ $isMprList ? 'bg-indigo-500/10 text-indigo-700 dark:text-indigo-200 font-bold border border-indigo-300/80 dark:border-indigo-500/30' : 'text-slate-600 dark:text-slate-400 hover:bg-slate-100/90 dark:hover:bg-slate-800/70 font-medium' }}">
-                    <div class="flex items-center space-x-3">
-                        <div class="w-9 h-9 rounded-xl flex items-center justify-center {{ $isMprList ? 'bg-gradient-to-br from-indigo-500 to-sky-600 text-white shadow-md shadow-indigo-500/25' : 'bg-slate-100 dark:bg-slate-800 text-slate-500' }}">
-                            <i class="fa-solid fa-clipboard-list text-sm"></i>
-                        </div>
-                        <span>Pengajuan MPR Saya</span>
-                    </div>
-                    @if($myMprPendingBadge > 0)
-                        <span class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-amber-500 text-white">{{ $myMprPendingBadge }}</span>
-                    @endif
-                </a>
-
-                @if($isHrd)
+                @if($canSubmitCuti)
                     <div class="px-2 pt-3 pb-1">
                         <span class="text-[10px] font-bold tracking-wider text-slate-400 uppercase flex items-center gap-2">
-                            <span>Manajemen & SDM</span>
+                            <span>Fasilitas Cuti</span>
                             <span class="flex-1 h-px bg-slate-200 dark:bg-slate-800"></span>
                         </span>
                     </div>
 
-                    @php
-                        $isHrdCuti = request()->routeIs('hrd.cuti.*');
-                        $isHrdCar = request()->routeIs('hrd.car.*');
-                        $isHrdMpr = request()->routeIs('hrd.mpr.*');
-                        $isHrdReviewAny = $isHrdCuti || $isHrdCar || $isHrdMpr;
-                        $totalHrdReviewPending = $hrdPendingBadge + $hrdCarPendingBadge + $hrdMprPendingBadge;
-                    @endphp
-                    <div>
-                        <button type="button"
-                                onclick="toggleHrdReviewDropdown()"
-                                id="hrdReviewDropdownBtn"
-                                aria-expanded="{{ $isHrdReviewAny ? 'true' : 'false' }}"
-                                class="w-full flex items-center justify-between px-3 py-2.5 rounded-2xl text-[13px] transition-all cursor-pointer {{ $isHrdReviewAny ? 'bg-sky-500/10 text-sky-700 dark:text-sky-200 font-bold border border-sky-300/80 dark:border-sky-500/30' : 'text-slate-600 dark:text-slate-400 hover:bg-slate-100/90 dark:hover:bg-slate-800/70 font-medium' }}">
-                            <div class="flex items-center space-x-3">
-                                <div class="w-9 h-9 rounded-xl flex items-center justify-center {{ $isHrdReviewAny ? 'bg-gradient-to-br from-sky-500 to-cyan-600 text-white shadow-md shadow-sky-500/25' : 'bg-slate-100 dark:bg-slate-800 text-slate-500' }}">
-                                    <i class="fa-solid fa-clipboard-check text-sm"></i>
-                                </div>
-                                <span>Review &amp; Approval</span>
+                    @php $isCutiCreate = request()->routeIs('cuti.create'); @endphp
+                    <a href="{{ route('cuti.create') }}"
+                       class="flex items-center justify-between px-3 py-2.5 rounded-2xl text-[13px] transition-all {{ $isCutiCreate ? 'bg-sky-500/10 text-sky-700 dark:text-sky-200 font-bold border border-sky-300/80 dark:border-sky-500/30' : 'text-slate-600 dark:text-slate-400 hover:bg-slate-100/90 dark:hover:bg-slate-800/70 font-medium' }}">
+                        <div class="flex items-center space-x-3">
+                            <div class="w-9 h-9 rounded-xl flex items-center justify-center {{ $isCutiCreate ? 'bg-gradient-to-br from-sky-500 to-cyan-600 text-white shadow-md shadow-sky-500/25' : 'bg-slate-100 dark:bg-slate-800 text-slate-500' }}">
+                                <i class="fa-solid fa-calendar-plus text-sm"></i>
                             </div>
-                            <div class="flex items-center gap-1.5">
-                                @if($totalHrdReviewPending > 0)
-                                    <span class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-rose-500 text-white animate-pulse">{{ $totalHrdReviewPending }}</span>
-                                @endif
-                                <i id="hrdReviewChevron" class="fa-solid fa-chevron-down text-[10px] text-slate-400 transition-transform duration-300 ease-out {{ $isHrdReviewAny ? 'rotate-180' : '' }}"></i>
-                            </div>
-                        </button>
-
-                        <div id="hrdReviewSubmenu"
-                             aria-hidden="{{ $isHrdReviewAny ? 'false' : 'true' }}"
-                             class="sidebar-dropdown-panel {{ $isHrdReviewAny ? 'is-open' : '' }}"
-                             @unless($isHrdReviewAny) inert @endunless>
-                            <div class="sidebar-dropdown-inner">
-                                <div class="pt-1.5 ml-4 pl-3 border-l-2 border-slate-200 dark:border-slate-700 space-y-1">
-                                    <a href="{{ route('hrd.cuti.index') }}"
-                                       class="flex items-center justify-between px-3 py-2 rounded-xl text-xs transition-all {{ $isHrdCuti ? 'bg-sky-50 dark:bg-sky-950/50 text-sky-700 dark:text-sky-300 font-bold' : 'text-slate-600 dark:text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800/70 font-medium' }}">
-                                        <span class="flex items-center gap-2">
-                                            <i class="fa-solid fa-calendar-check w-4 text-center text-sky-600 dark:text-sky-400"></i>
-                                            <span>CUTI</span>
-                                        </span>
-                                        @if($hrdPendingBadge > 0)
-                                            <span class="px-1.5 py-0.5 rounded-full text-[10px] font-bold bg-rose-500 text-white">{{ $hrdPendingBadge }}</span>
-                                        @endif
-                                    </a>
-
-                                    <a href="{{ route('hrd.car.index') }}"
-                                       class="flex items-center justify-between px-3 py-2 rounded-xl text-xs transition-all {{ $isHrdCar ? 'bg-teal-50 dark:bg-teal-950/50 text-teal-700 dark:text-teal-300 font-bold' : 'text-slate-600 dark:text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800/70 font-medium' }}">
-                                        <span class="flex items-center gap-2">
-                                            <i class="fa-solid fa-file-invoice-dollar w-4 text-center text-teal-600 dark:text-teal-400"></i>
-                                            <span>CAR</span>
-                                        </span>
-                                        @if($hrdCarPendingBadge > 0)
-                                            <span class="px-1.5 py-0.5 rounded-full text-[10px] font-bold bg-rose-500 text-white">{{ $hrdCarPendingBadge }}</span>
-                                        @endif
-                                    </a>
-
-                                    <a href="{{ route('hrd.mpr.index') }}"
-                                       class="flex items-center justify-between px-3 py-2 rounded-xl text-xs transition-all {{ $isHrdMpr ? 'bg-indigo-50 dark:bg-indigo-950/50 text-indigo-700 dark:text-indigo-300 font-bold' : 'text-slate-600 dark:text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800/70 font-medium' }}">
-                                        <span class="flex items-center gap-2">
-                                            <i class="fa-solid fa-boxes-packing w-4 text-center text-indigo-600 dark:text-indigo-400"></i>
-                                            <span>MPR</span>
-                                        </span>
-                                        @if($hrdMprPendingBadge > 0)
-                                            <span class="px-1.5 py-0.5 rounded-full text-[10px] font-bold bg-rose-500 text-white">{{ $hrdMprPendingBadge }}</span>
-                                        @endif
-                                    </a>
-                                </div>
-                            </div>
+                            <span>Ajukan Cuti / Ijin</span>
                         </div>
+                    </a>
+
+                    @php $isCutiList = request()->routeIs('cuti.index') || request()->routeIs('cuti.show') || request()->routeIs('cuti.edit'); @endphp
+                    <a href="{{ route('cuti.index') }}"
+                       class="flex items-center justify-between px-3 py-2.5 rounded-2xl text-[13px] transition-all {{ $isCutiList ? 'bg-sky-500/10 text-sky-700 dark:text-sky-200 font-bold border border-sky-300/80 dark:border-sky-500/30' : 'text-slate-600 dark:text-slate-400 hover:bg-slate-100/90 dark:hover:bg-slate-800/70 font-medium' }}">
+                        <div class="flex items-center space-x-3">
+                            <div class="w-9 h-9 rounded-xl flex items-center justify-center {{ $isCutiList ? 'bg-gradient-to-br from-sky-500 to-cyan-600 text-white shadow-md shadow-sky-500/25' : 'bg-slate-100 dark:bg-slate-800 text-slate-500' }}">
+                                <i class="fa-solid fa-folder-open text-sm"></i>
+                            </div>
+                            <span>Pengajuan Saya</span>
+                        </div>
+                        @if($myUploadPendingBadge > 0)
+                            <span class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-amber-500 text-white">{{ $myUploadPendingBadge }}</span>
+                        @endif
+                    </a>
+                @endif
+
+                @if($canSubmitCar)
+                    <div class="px-2 pt-3 pb-1">
+                        <span class="text-[10px] font-bold tracking-wider text-slate-400 uppercase flex items-center gap-2">
+                            <span>Pengajuan CAR</span>
+                            <span class="flex-1 h-px bg-slate-200 dark:bg-slate-800"></span>
+                        </span>
                     </div>
 
-                    @php $isHrdKaryawan = request()->routeIs('hrd.karyawan.*'); @endphp
-                    <a href="{{ route('hrd.karyawan.index') }}"
-                       class="flex items-center justify-between px-3 py-2.5 rounded-2xl text-[13px] transition-all {{ $isHrdKaryawan ? 'bg-sky-500/10 text-sky-700 dark:text-sky-200 font-bold border border-sky-300/80 dark:border-sky-500/30' : 'text-slate-600 dark:text-slate-400 hover:bg-slate-100/90 dark:hover:bg-slate-800/70 font-medium' }}">
+                    @php $isCarCreate = request()->routeIs('car.create'); @endphp
+                    <a href="{{ route('car.create') }}"
+                       class="flex items-center justify-between px-3 py-2.5 rounded-2xl text-[13px] transition-all {{ $isCarCreate ? 'bg-teal-500/10 text-teal-700 dark:text-teal-200 font-bold border border-teal-300/80 dark:border-teal-500/30' : 'text-slate-600 dark:text-slate-400 hover:bg-slate-100/90 dark:hover:bg-slate-800/70 font-medium' }}">
                         <div class="flex items-center space-x-3">
-                            <div class="w-9 h-9 rounded-xl flex items-center justify-center {{ $isHrdKaryawan ? 'bg-gradient-to-br from-sky-500 to-cyan-600 text-white shadow-md shadow-sky-500/25' : 'bg-slate-100 dark:bg-slate-800 text-slate-500' }}">
-                                <i class="fa-solid fa-users-gear text-sm"></i>
+                            <div class="w-9 h-9 rounded-xl flex items-center justify-center {{ $isCarCreate ? 'bg-gradient-to-br from-teal-500 to-cyan-600 text-white shadow-md shadow-teal-500/25' : 'bg-slate-100 dark:bg-slate-800 text-slate-500' }}">
+                                <i class="fa-solid fa-file-invoice-dollar text-sm"></i>
                             </div>
-                            <span>Karyawan, Jadwal & Kuota</span>
+                            <span>Ajukan CAR</span>
                         </div>
                     </a>
 
-                    @php $isHrdStations = request()->routeIs('hrd.stations.*'); @endphp
-                    <a href="{{ route('hrd.stations.index') }}"
-                       class="flex items-center justify-between px-3 py-2.5 rounded-2xl text-[13px] transition-all {{ $isHrdStations ? 'bg-sky-500/10 text-sky-700 dark:text-sky-200 font-bold border border-sky-300/80 dark:border-sky-500/30' : 'text-slate-600 dark:text-slate-400 hover:bg-slate-100/90 dark:hover:bg-slate-800/70 font-medium' }}">
+                    @php $isCarList = request()->routeIs('car.index') || request()->routeIs('car.show') || request()->routeIs('car.edit'); @endphp
+                    <a href="{{ route('car.index') }}"
+                       class="flex items-center justify-between px-3 py-2.5 rounded-2xl text-[13px] transition-all {{ $isCarList ? 'bg-teal-500/10 text-teal-700 dark:text-teal-200 font-bold border border-teal-300/80 dark:border-teal-500/30' : 'text-slate-600 dark:text-slate-400 hover:bg-slate-100/90 dark:hover:bg-slate-800/70 font-medium' }}">
                         <div class="flex items-center space-x-3">
-                            <div class="w-9 h-9 rounded-xl flex items-center justify-center {{ $isHrdStations ? 'bg-gradient-to-br from-sky-500 to-cyan-600 text-white shadow-md shadow-sky-500/25' : 'bg-slate-100 dark:bg-slate-800 text-slate-500' }}">
-                                <i class="fa-solid fa-map-location-dot text-sm"></i>
+                            <div class="w-9 h-9 rounded-xl flex items-center justify-center {{ $isCarList ? 'bg-gradient-to-br from-teal-500 to-cyan-600 text-white shadow-md shadow-teal-500/25' : 'bg-slate-100 dark:bg-slate-800 text-slate-500' }}">
+                                <i class="fa-solid fa-receipt text-sm"></i>
                             </div>
-                            <span>Tempat / Lokasi Kerja</span>
+                            <span>Pengajuan CAR Saya</span>
+                        </div>
+                        @if($myCarPendingBadge > 0)
+                            <span class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-amber-500 text-white">{{ $myCarPendingBadge }}</span>
+                        @endif
+                    </a>
+                @endif
+
+                @if($canSubmitMpr)
+                    <div class="px-2 pt-3 pb-1">
+                        <span class="text-[10px] font-bold tracking-wider text-slate-400 uppercase flex items-center gap-2">
+                            <span>Pengajuan MPR</span>
+                            <span class="flex-1 h-px bg-slate-200 dark:bg-slate-800"></span>
+                        </span>
+                    </div>
+
+                    @php $isMprCreate = request()->routeIs('mpr.create'); @endphp
+                    <a href="{{ route('mpr.create') }}"
+                       class="flex items-center justify-between px-3 py-2.5 rounded-2xl text-[13px] transition-all {{ $isMprCreate ? 'bg-indigo-500/10 text-indigo-700 dark:text-indigo-200 font-bold border border-indigo-300/80 dark:border-indigo-500/30' : 'text-slate-600 dark:text-slate-400 hover:bg-slate-100/90 dark:hover:bg-slate-800/70 font-medium' }}">
+                        <div class="flex items-center space-x-3">
+                            <div class="w-9 h-9 rounded-xl flex items-center justify-center {{ $isMprCreate ? 'bg-gradient-to-br from-indigo-500 to-sky-600 text-white shadow-md shadow-indigo-500/25' : 'bg-slate-100 dark:bg-slate-800 text-slate-500' }}">
+                                <i class="fa-solid fa-boxes-packing text-sm"></i>
+                            </div>
+                            <span>Ajukan MPR</span>
                         </div>
                     </a>
 
-                    @php $isHrdHolidays = request()->routeIs('hrd.holidays.*'); @endphp
-                    <a href="{{ route('hrd.holidays.index') }}"
-                       class="flex items-center justify-between px-3 py-2.5 rounded-2xl text-[13px] transition-all {{ $isHrdHolidays ? 'bg-sky-500/10 text-sky-700 dark:text-sky-200 font-bold border border-sky-300/80 dark:border-sky-500/30' : 'text-slate-600 dark:text-slate-400 hover:bg-slate-100/90 dark:hover:bg-slate-800/70 font-medium' }}">
+                    @php $isMprList = request()->routeIs('mpr.index') || request()->routeIs('mpr.show') || request()->routeIs('mpr.edit'); @endphp
+                    <a href="{{ route('mpr.index') }}"
+                       class="flex items-center justify-between px-3 py-2.5 rounded-2xl text-[13px] transition-all {{ $isMprList ? 'bg-indigo-500/10 text-indigo-700 dark:text-indigo-200 font-bold border border-indigo-300/80 dark:border-indigo-500/30' : 'text-slate-600 dark:text-slate-400 hover:bg-slate-100/90 dark:hover:bg-slate-800/70 font-medium' }}">
                         <div class="flex items-center space-x-3">
-                            <div class="w-9 h-9 rounded-xl flex items-center justify-center {{ $isHrdHolidays ? 'bg-gradient-to-br from-sky-500 to-cyan-600 text-white shadow-md shadow-sky-500/25' : 'bg-slate-100 dark:bg-slate-800 text-slate-500' }}">
-                                <i class="fa-solid fa-calendar-xmark text-sm"></i>
+                            <div class="w-9 h-9 rounded-xl flex items-center justify-center {{ $isMprList ? 'bg-gradient-to-br from-indigo-500 to-sky-600 text-white shadow-md shadow-indigo-500/25' : 'bg-slate-100 dark:bg-slate-800 text-slate-500' }}">
+                                <i class="fa-solid fa-clipboard-list text-sm"></i>
                             </div>
-                            <span>Hari Libur Nasional</span>
+                            <span>Pengajuan MPR Saya</span>
                         </div>
+                        @if($myMprPendingBadge > 0)
+                            <span class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-amber-500 text-white">{{ $myMprPendingBadge }}</span>
+                        @endif
                     </a>
+                @endif
 
-                    @php $isHrdLaporan = request()->routeIs('hrd.laporan.*'); @endphp
-                    <a href="{{ route('hrd.laporan.index') }}"
-                       class="flex items-center justify-between px-3 py-2.5 rounded-2xl text-[13px] transition-all {{ $isHrdLaporan ? 'bg-sky-500/10 text-sky-700 dark:text-sky-200 font-bold border border-sky-300/80 dark:border-sky-500/30' : 'text-slate-600 dark:text-slate-400 hover:bg-slate-100/90 dark:hover:bg-slate-800/70 font-medium' }}">
-                        <div class="flex items-center space-x-3">
-                            <div class="w-9 h-9 rounded-xl flex items-center justify-center {{ $isHrdLaporan ? 'bg-gradient-to-br from-sky-500 to-cyan-600 text-white shadow-md shadow-sky-500/25' : 'bg-slate-100 dark:bg-slate-800 text-slate-500' }}">
-                                <i class="fa-solid fa-file-csv text-sm"></i>
+                @if($hasAnyAdminMenu)
+                    <div class="px-2 pt-3 pb-1">
+                        <span class="text-[10px] font-bold tracking-wider text-slate-400 uppercase flex items-center gap-2">
+                            <span>Manajemen &amp; Admin</span>
+                            <span class="flex-1 h-px bg-slate-200 dark:bg-slate-800"></span>
+                        </span>
+                    </div>
+
+                    @if($hasAnyReviewMenu)
+                        @php
+                            $isHrdCuti = request()->routeIs('hrd.cuti.*');
+                            $isHrdCar = request()->routeIs('hrd.car.*');
+                            $isHrdMpr = request()->routeIs('hrd.mpr.*');
+                            $isHrdReviewAny = $isHrdCuti || $isHrdCar || $isHrdMpr;
+                            $totalHrdReviewPending = $hrdPendingBadge + $hrdCarPendingBadge + $hrdMprPendingBadge;
+                        @endphp
+                        <div>
+                            <button type="button"
+                                    onclick="toggleHrdReviewDropdown()"
+                                    id="hrdReviewDropdownBtn"
+                                    aria-expanded="{{ $isHrdReviewAny ? 'true' : 'false' }}"
+                                    class="w-full flex items-center justify-between px-3 py-2.5 rounded-2xl text-[13px] transition-all cursor-pointer {{ $isHrdReviewAny ? 'bg-sky-500/10 text-sky-700 dark:text-sky-200 font-bold border border-sky-300/80 dark:border-sky-500/30' : 'text-slate-600 dark:text-slate-400 hover:bg-slate-100/90 dark:hover:bg-slate-800/70 font-medium' }}">
+                                <div class="flex items-center space-x-3">
+                                    <div class="w-9 h-9 rounded-xl flex items-center justify-center {{ $isHrdReviewAny ? 'bg-gradient-to-br from-sky-500 to-cyan-600 text-white shadow-md shadow-sky-500/25' : 'bg-slate-100 dark:bg-slate-800 text-slate-500' }}">
+                                        <i class="fa-solid fa-clipboard-check text-sm"></i>
+                                    </div>
+                                    <span>Review &amp; Approval</span>
+                                </div>
+                                <div class="flex items-center gap-1.5">
+                                    @if($totalHrdReviewPending > 0)
+                                        <span class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-rose-500 text-white animate-pulse">{{ $totalHrdReviewPending }}</span>
+                                    @endif
+                                    <i id="hrdReviewChevron" class="fa-solid fa-chevron-down text-[10px] text-slate-400 transition-transform duration-300 ease-out {{ $isHrdReviewAny ? 'rotate-180' : '' }}"></i>
+                                </div>
+                            </button>
+
+                            <div id="hrdReviewSubmenu"
+                                 aria-hidden="{{ $isHrdReviewAny ? 'false' : 'true' }}"
+                                 class="sidebar-dropdown-panel {{ $isHrdReviewAny ? 'is-open' : '' }}"
+                                 @unless($isHrdReviewAny) inert @endunless>
+                                <div class="sidebar-dropdown-inner">
+                                    <div class="pt-1.5 ml-4 pl-3 border-l-2 border-slate-200 dark:border-slate-700 space-y-1">
+                                        @if($canReviewCuti)
+                                            <a href="{{ route('hrd.cuti.index') }}"
+                                               class="flex items-center justify-between px-3 py-2 rounded-xl text-xs transition-all {{ $isHrdCuti ? 'bg-sky-50 dark:bg-sky-950/50 text-sky-700 dark:text-sky-300 font-bold' : 'text-slate-600 dark:text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800/70 font-medium' }}">
+                                                <span class="flex items-center gap-2">
+                                                    <i class="fa-solid fa-calendar-check w-4 text-center text-sky-600 dark:text-sky-400"></i>
+                                                    <span>CUTI</span>
+                                                </span>
+                                                @if($hrdPendingBadge > 0)
+                                                    <span class="px-1.5 py-0.5 rounded-full text-[10px] font-bold bg-rose-500 text-white">{{ $hrdPendingBadge }}</span>
+                                                @endif
+                                            </a>
+                                        @endif
+
+                                        @if($canAccessCarReview)
+                                            <a href="{{ route('hrd.car.index') }}"
+                                               class="flex items-center justify-between px-3 py-2 rounded-xl text-xs transition-all {{ $isHrdCar ? 'bg-teal-50 dark:bg-teal-950/50 text-teal-700 dark:text-teal-300 font-bold' : 'text-slate-600 dark:text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800/70 font-medium' }}">
+                                                <span class="flex items-center gap-2">
+                                                    <i class="fa-solid fa-file-invoice-dollar w-4 text-center text-teal-600 dark:text-teal-400"></i>
+                                                    <span>CAR</span>
+                                                </span>
+                                                @if($hrdCarPendingBadge > 0)
+                                                    <span class="px-1.5 py-0.5 rounded-full text-[10px] font-bold bg-rose-500 text-white">{{ $hrdCarPendingBadge }}</span>
+                                                @endif
+                                            </a>
+                                        @endif
+
+                                        @if($canReviewMpr)
+                                            <a href="{{ route('hrd.mpr.index') }}"
+                                               class="flex items-center justify-between px-3 py-2 rounded-xl text-xs transition-all {{ $isHrdMpr ? 'bg-indigo-50 dark:bg-indigo-950/50 text-indigo-700 dark:text-indigo-300 font-bold' : 'text-slate-600 dark:text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800/70 font-medium' }}">
+                                                <span class="flex items-center gap-2">
+                                                    <i class="fa-solid fa-boxes-packing w-4 text-center text-indigo-600 dark:text-indigo-400"></i>
+                                                    <span>MPR</span>
+                                                </span>
+                                                @if($hrdMprPendingBadge > 0)
+                                                    <span class="px-1.5 py-0.5 rounded-full text-[10px] font-bold bg-rose-500 text-white">{{ $hrdMprPendingBadge }}</span>
+                                                @endif
+                                            </a>
+                                        @endif
+                                    </div>
+                                </div>
                             </div>
-                            <span>Laporan & Export CSV</span>
                         </div>
-                    </a>
+                    @endif
+
+                    @if($canManageAccounts)
+                        @php $isAdminAccounts = request()->routeIs('admin.accounts.*'); @endphp
+                        <a href="{{ route('admin.accounts.index') }}"
+                           class="flex items-center justify-between px-3 py-2.5 rounded-2xl text-[13px] transition-all {{ $isAdminAccounts ? 'bg-amber-500/10 text-amber-700 dark:text-amber-200 font-bold border border-amber-300/80 dark:border-amber-500/30' : 'text-slate-600 dark:text-slate-400 hover:bg-slate-100/90 dark:hover:bg-slate-800/70 font-medium' }}">
+                            <div class="flex items-center space-x-3">
+                                <div class="w-9 h-9 rounded-xl flex items-center justify-center {{ $isAdminAccounts ? 'bg-gradient-to-br from-amber-500 to-orange-600 text-white shadow-md shadow-amber-500/25' : 'bg-slate-100 dark:bg-slate-800 text-slate-500' }}">
+                                    <i class="fa-solid fa-user-shield text-sm"></i>
+                                </div>
+                                <span>Settingan Akun Karyawan</span>
+                            </div>
+                        </a>
+                    @endif
+
+                    @if($canManageSchedule)
+                        @php $isHrdKaryawan = request()->routeIs('hrd.karyawan.*'); @endphp
+                        <a href="{{ route('hrd.karyawan.index') }}"
+                           class="flex items-center justify-between px-3 py-2.5 rounded-2xl text-[13px] transition-all {{ $isHrdKaryawan ? 'bg-sky-500/10 text-sky-700 dark:text-sky-200 font-bold border border-sky-300/80 dark:border-sky-500/30' : 'text-slate-600 dark:text-slate-400 hover:bg-slate-100/90 dark:hover:bg-slate-800/70 font-medium' }}">
+                            <div class="flex items-center space-x-3">
+                                <div class="w-9 h-9 rounded-xl flex items-center justify-center {{ $isHrdKaryawan ? 'bg-gradient-to-br from-sky-500 to-cyan-600 text-white shadow-md shadow-sky-500/25' : 'bg-slate-100 dark:bg-slate-800 text-slate-500' }}">
+                                    <i class="fa-solid fa-users-gear text-sm"></i>
+                                </div>
+                                <span>Jadwal &amp; Kuota Karyawan</span>
+                            </div>
+                        </a>
+
+                        @php $isHrdStations = request()->routeIs('hrd.stations.*'); @endphp
+                        <a href="{{ route('hrd.stations.index') }}"
+                           class="flex items-center justify-between px-3 py-2.5 rounded-2xl text-[13px] transition-all {{ $isHrdStations ? 'bg-sky-500/10 text-sky-700 dark:text-sky-200 font-bold border border-sky-300/80 dark:border-sky-500/30' : 'text-slate-600 dark:text-slate-400 hover:bg-slate-100/90 dark:hover:bg-slate-800/70 font-medium' }}">
+                            <div class="flex items-center space-x-3">
+                                <div class="w-9 h-9 rounded-xl flex items-center justify-center {{ $isHrdStations ? 'bg-gradient-to-br from-sky-500 to-cyan-600 text-white shadow-md shadow-sky-500/25' : 'bg-slate-100 dark:bg-slate-800 text-slate-500' }}">
+                                    <i class="fa-solid fa-map-location-dot text-sm"></i>
+                                </div>
+                                <span>Tempat / Lokasi Kerja</span>
+                            </div>
+                        </a>
+
+                        @php $isHrdHolidays = request()->routeIs('hrd.holidays.*'); @endphp
+                        <a href="{{ route('hrd.holidays.index') }}"
+                           class="flex items-center justify-between px-3 py-2.5 rounded-2xl text-[13px] transition-all {{ $isHrdHolidays ? 'bg-sky-500/10 text-sky-700 dark:text-sky-200 font-bold border border-sky-300/80 dark:border-sky-500/30' : 'text-slate-600 dark:text-slate-400 hover:bg-slate-100/90 dark:hover:bg-slate-800/70 font-medium' }}">
+                            <div class="flex items-center space-x-3">
+                                <div class="w-9 h-9 rounded-xl flex items-center justify-center {{ $isHrdHolidays ? 'bg-gradient-to-br from-sky-500 to-cyan-600 text-white shadow-md shadow-sky-500/25' : 'bg-slate-100 dark:bg-slate-800 text-slate-500' }}">
+                                    <i class="fa-solid fa-calendar-xmark text-sm"></i>
+                                </div>
+                                <span>Hari Libur Nasional</span>
+                            </div>
+                        </a>
+                    @endif
+
+                    @if($canViewReports)
+                        @php $isHrdLaporan = request()->routeIs('hrd.laporan.*'); @endphp
+                        <a href="{{ route('hrd.laporan.index') }}"
+                           class="flex items-center justify-between px-3 py-2.5 rounded-2xl text-[13px] transition-all {{ $isHrdLaporan ? 'bg-sky-500/10 text-sky-700 dark:text-sky-200 font-bold border border-sky-300/80 dark:border-sky-500/30' : 'text-slate-600 dark:text-slate-400 hover:bg-slate-100/90 dark:hover:bg-slate-800/70 font-medium' }}">
+                            <div class="flex items-center space-x-3">
+                                <div class="w-9 h-9 rounded-xl flex items-center justify-center {{ $isHrdLaporan ? 'bg-gradient-to-br from-sky-500 to-cyan-600 text-white shadow-md shadow-sky-500/25' : 'bg-slate-100 dark:bg-slate-800 text-slate-500' }}">
+                                    <i class="fa-solid fa-file-csv text-sm"></i>
+                                </div>
+                                <span>Laporan &amp; Export CSV</span>
+                            </div>
+                        </a>
+                    @endif
+
+                    @if($canManageTraffic)
+                        @php $isAdminTraffic = request()->routeIs('admin.traffic.*'); @endphp
+                        <a href="{{ route('admin.traffic.index') }}"
+                           class="flex items-center justify-between px-3 py-2.5 rounded-2xl text-[13px] transition-all {{ $isAdminTraffic ? 'bg-violet-500/10 text-violet-700 dark:text-violet-200 font-bold border border-violet-300/80 dark:border-violet-500/30' : 'text-slate-600 dark:text-slate-400 hover:bg-slate-100/90 dark:hover:bg-slate-800/70 font-medium' }}">
+                            <div class="flex items-center space-x-3">
+                                <div class="w-9 h-9 rounded-xl flex items-center justify-center {{ $isAdminTraffic ? 'bg-gradient-to-br from-violet-500 to-indigo-600 text-white shadow-md shadow-violet-500/25' : 'bg-slate-100 dark:bg-slate-800 text-slate-500' }}">
+                                    <i class="fa-solid fa-diagram-project text-sm"></i>
+                                </div>
+                                <span>Pengaturan Alur Traffic</span>
+                            </div>
+                        </a>
+                    @endif
                 @endif
 
                 <div class="px-2 pt-3 pb-1">
@@ -403,12 +472,6 @@
                 <button type="button" onclick="toggleSidebar(true)" class="md:hidden text-slate-600 dark:text-slate-300 hover:text-sky-600 p-2 rounded-xl bg-slate-100 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 cursor-pointer">
                     <i class="fa-solid fa-bars-staggered text-base"></i>
                 </button>
-                <div class="min-w-0">
-                    <p class="text-[10px] font-bold text-slate-400 uppercase tracking-wider truncate">Penempatan Kerja</p>
-                    <h1 class="text-sm sm:text-base font-extrabold text-slate-800 dark:text-slate-100 leading-tight truncate">
-                        {{ $authUser->station->name ?? 'PT META Adhya Tirta Umbulan' }}
-                    </h1>
-                </div>
             </div>
 
             <div class="hidden lg:flex flex-col items-center justify-center text-center px-4 py-1.5 bg-slate-50 dark:bg-slate-800/90 border border-slate-200/80 dark:border-slate-700/80 rounded-2xl">
@@ -484,8 +547,7 @@
                     <button type="button" onclick="toggleProfileDropdown()" id="profileMenuBtn"
                             class="flex items-center gap-2.5 pl-3.5 pr-2 py-1.5 rounded-2xl bg-slate-100/80 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 hover:border-sky-300 transition-all cursor-pointer">
                         <div class="hidden sm:block text-right">
-                            <p class="text-xs font-bold text-slate-800 dark:text-slate-100 leading-tight max-w-[140px] truncate">{{ $authUser->name }}</p>
-                            <p class="text-[10px] font-semibold text-sky-600 dark:text-sky-400 leading-tight max-w-[140px] truncate">{{ $authUser->display_job_title ?: ($authUser->role->role_name ?? 'Karyawan') }}</p>
+                            <p class="text-xs font-bold text-slate-800 dark:text-slate-100 leading-tight max-w-[160px] truncate">{{ $authUser->name }}</p>
                         </div>
                         <x-user-avatar :user="$authUser" size="sm" />
                     </button>
@@ -494,7 +556,6 @@
                          class="hidden absolute right-0 mt-2 w-56 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded-2xl shadow-2xl overflow-hidden z-50 py-1.5 text-xs">
                         <div class="px-4 py-2 border-b border-slate-100 dark:border-slate-800">
                             <p class="font-bold text-slate-800 dark:text-slate-100 truncate">{{ $authUser->name }}</p>
-                            <p class="text-[11px] text-slate-400 truncate">{{ $authUser->display_job_title ?: ($authUser->role->role_name ?? 'Karyawan') }}</p>
                         </div>
                         <a href="{{ route('profile.edit') }}"
                            class="flex items-center gap-2.5 px-4 py-2.5 text-slate-700 dark:text-slate-200 hover:bg-sky-50 dark:hover:bg-slate-800 font-semibold">

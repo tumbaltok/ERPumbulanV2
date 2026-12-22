@@ -6,15 +6,16 @@ use App\Http\Controllers\Controller;
 use App\Http\Requests\Cuti\StorePengajuanCutiRequest;
 use App\Http\Requests\Cuti\UploadScanCutiRequest;
 use App\Http\Requests\Security\ConfirmSecurityPinRequest;
+use App\Models\ApprovalTrafficRule;
 use App\Models\JenisCuti;
 use App\Models\PengajuanCuti;
-use App\Models\Role;
 use App\Models\SubCuti;
 use App\Models\User;
 use App\Notifications\PengajuanCutiStatusNotification;
 use App\Services\CutiService;
 use App\Services\HolidayService;
 use App\Services\ScheduleService;
+use App\Services\TrafficRoutingService;
 use Barryvdh\DomPDF\Facade\Pdf;
 use Carbon\Carbon;
 use Illuminate\Http\JsonResponse;
@@ -32,9 +33,9 @@ class PengajuanCutiController extends Controller
     public function __construct(
         protected CutiService $cutiService,
         protected ScheduleService $scheduleService,
-        protected HolidayService $holidayService
-    ) {
-    }
+        protected HolidayService $holidayService,
+        protected TrafficRoutingService $trafficRoutingService
+    ) {}
 
     public function index(Request $request): View
     {
@@ -277,7 +278,7 @@ class PengajuanCutiController extends Controller
         $viewData = $this->preparePrintViewData($pengajuan, isPdf: true);
 
         $pdf = Pdf::loadView('cuti.cuticetak', $viewData)->setPaper('a4', 'portrait');
-        $safeFilename = 'Formulir-Cuti-' . preg_replace('/[^A-Za-z0-9\-_]/', '_', $pengajuan->nomor_pengajuan) . '.pdf';
+        $safeFilename = 'Formulir-Cuti-'.preg_replace('/[^A-Za-z0-9\-_]/', '_', $pengajuan->nomor_pengajuan).'.pdf';
 
         return $pdf->stream($safeFilename);
     }
@@ -332,15 +333,15 @@ class PengajuanCutiController extends Controller
         }
 
         $pengajuan->refresh()->loadMissing(['user', 'jenisCuti']);
-        $hrdUsers = User::where('is_active', true)
-            ->where('id', '!=', $user->id)
-            ->whereHas('role', fn ($q) => $q->where('slug', Role::SLUG_HRD))
-            ->get();
+        $reviewers = $this->trafficRoutingService->resolveRecipients(
+            ApprovalTrafficRule::STAGE_CUTI_APPROVAL,
+            $user->id
+        );
 
-        foreach ($hrdUsers as $hrdUser) {
-            $hrdUser->notify(new PengajuanCutiStatusNotification(
+        foreach ($reviewers as $reviewer) {
+            $reviewer->notify(new PengajuanCutiStatusNotification(
                 $pengajuan,
-                'Pengajuan Cuti Baru Masuk ke Antrean HRD',
+                'Pengajuan Cuti Baru Masuk ke Antrean Review',
                 "{$user->name} mengajukan {$pengajuan->jenisCuti?->name_cuti} ({$pengajuan->total_hari} hari) beserta scan form bertanda tangan atasan.",
                 route('hrd.cuti.show', $pengajuan)
             ));
@@ -420,9 +421,9 @@ class PengajuanCutiController extends Controller
         $user = Auth::user();
 
         $isOwner = (int) $pengajuan->user_id === (int) $user->id;
-        $isHrd = $user->isHrd();
+        $canReviewCuti = $user->canReviewCuti();
 
-        if (! $isOwner && ! $isHrd) {
+        if (! $isOwner && ! $canReviewCuti) {
             abort(403, 'Anda tidak memiliki wewenang untuk mengakses pengajuan cuti ini.');
         }
     }

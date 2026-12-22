@@ -17,8 +17,7 @@ class DashboardController extends Controller
     public function __construct(
         protected ScheduleService $scheduleService,
         protected CutiService $cutiService
-    ) {
-    }
+    ) {}
 
     public function index(): View
     {
@@ -63,27 +62,47 @@ class DashboardController extends Controller
         $workingStatus = $this->scheduleService->getWorkingStatusText($user);
         $rosterPreview = $user->isRoster() ? $this->scheduleService->getRosterUpcomingPreview($user) : [];
 
-        $hrdPendingCount = 0;
+        $hrdPendingCount = $user->canReviewCuti()
+            ? PengajuanCuti::where('status', PengajuanCuti::STATUS_MENUNGGU_APPROVAL_HRD)->count()
+            : 0;
+
         $hrdCarPendingCount = 0;
-        $hrdMprPendingCount = 0;
-        if ($user->isHrd()) {
-            $hrdPendingCount = PengajuanCuti::where('status', PengajuanCuti::STATUS_MENUNGGU_APPROVAL_HRD)->count();
-            $hrdCarPendingCount = PengajuanCar::where('status', Procurement::STATUS_MENUNGGU_APPROVAL_HRD)->count();
-            $hrdMprPendingCount = PengajuanMpr::where('status', Procurement::STATUS_MENUNGGU_APPROVAL_HRD)->count();
+        if ($user->canReviewCarStage1()) {
+            $hrdCarPendingCount += PengajuanCar::where('status', Procurement::STATUS_MENUNGGU_APPROVAL_HRD)->count();
+        }
+        if ($user->canDisburseCar()) {
+            $hrdCarPendingCount += PengajuanCar::where('status', Procurement::STATUS_MENUNGGU_PENCAIRAN_FINANCE)->count();
         }
 
-        $recentProcurements = Procurement::withoutGlobalScopes()
-            ->with('details')
-            ->where('user_id', $user->id)
-            ->latest()
-            ->take(5)
-            ->get();
+        $hrdMprPendingCount = $user->canReviewMpr()
+            ? PengajuanMpr::whereIn('status', [
+                Procurement::STATUS_MENUNGGU_APPROVAL_PROCUREMENT,
+                Procurement::STATUS_MENUNGGU_APPROVAL_HRD,
+            ])->count()
+            : 0;
+
+        $recentCars = $user->canSubmitCar()
+            ? PengajuanCar::with('details')
+                ->where('user_id', $user->id)
+                ->latest()
+                ->take(5)
+                ->get()
+            : collect();
+
+        $recentMprs = $user->canSubmitMpr()
+            ? PengajuanMpr::with('details')
+                ->where('user_id', $user->id)
+                ->latest()
+                ->take(5)
+                ->get()
+            : collect();
 
         return view('dashboard.index', compact(
             'user',
             'stats',
             'recentPengajuan',
-            'recentProcurements',
+            'recentCars',
+            'recentMprs',
             'hrdPendingCount',
             'hrdCarPendingCount',
             'hrdMprPendingCount',

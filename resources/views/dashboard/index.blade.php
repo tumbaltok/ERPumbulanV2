@@ -8,113 +8,51 @@
         <div class="absolute -right-12 -top-12 w-52 h-52 rounded-full bg-cyan-400/15 blur-2xl pointer-events-none"></div>
         <div class="relative z-10 flex flex-col lg:flex-row lg:items-center justify-between gap-5">
             <div class="space-y-2">
-                <div class="flex flex-wrap items-center gap-2">
-                    <span class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[11px] font-bold bg-white/15 border border-white/20 text-cyan-100">
-                        <span class="w-1.5 h-1.5 rounded-full bg-emerald-400 animate-pulse"></span>
-                        <span>{{ $user->station->name ?? 'PT META Adhya Tirta Umbulan' }}</span>
-                    </span>
-                    <span class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[11px] font-bold bg-white/10 border border-white/15 text-sky-100">
-                        <i class="fa-solid fa-briefcase text-[10px] text-cyan-300"></i>
-                        <span>{{ $user->display_job_title ?: ($user->role->role_name ?? 'Karyawan') }}</span>
-                    </span>
-                    <span class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[11px] font-bold bg-emerald-500/20 border border-emerald-300/30 text-emerald-100">
-                        <i class="fa-solid fa-user-shield text-[10px]"></i>
-                        <span>Role: {{ $user->role->role_name ?? 'Karyawan' }}</span>
-                    </span>
-                    <span class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[11px] font-bold bg-white/15 border border-white/25 text-white">
-                        <span class="w-2 h-2 rounded-full {{ $workingStatus['dot_class'] ?? 'bg-slate-300' }}"></span>
-                        <span>{{ $workingStatus['status_code'] ?? 'OFF' }} • {{ $workingStatus['shift_name'] ?? '-' }}</span>
-                    </span>
-                </div>
                 <h2 class="text-xl sm:text-2xl font-black tracking-tight text-white">
                     Selamat Datang, {{ $user->name }}
                 </h2>
                 <p class="text-xs sm:text-sm text-sky-100/85 max-w-2xl leading-relaxed">
-                    Ajukan permohonan cuti/ijin, cetak formulir untuk tanda tangan atasan, unggah hasil scan bertanda tangan, dan pantau status verifikasi Staff HRD dalam satu portal terpadu.
+                    Ajukan permohonan sesuai hak akses Anda, cetak formulir untuk tanda tangan pimpinan terkait, unggah hasil scan, dan pantau progres pemrosesan dalam satu portal terpadu.
                 </p>
             </div>
 
+            @php
+                $totalQueueBadge = $hrdPendingCount + $hrdCarPendingCount + $hrdMprPendingCount;
+                $queueRoute = $user->canReviewCuti()
+                    ? route('hrd.cuti.index')
+                    : ($user->canAccessCarReview() ? route('hrd.car.index') : route('hrd.mpr.index'));
+            @endphp
             <div class="flex flex-wrap items-center gap-2.5 shrink-0">
-                <a href="{{ route('cuti.create') }}"
-                   class="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-white text-sky-900 hover:bg-sky-50 font-extrabold text-xs shadow-md active:scale-95 transition-all">
-                    <i class="fa-solid fa-calendar-plus text-sky-600"></i>
-                    <span>Ajukan Cuti / Ijin</span>
-                </a>
-                <a href="{{ route('car.create') }}"
-                   class="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-teal-500 hover:bg-teal-400 text-white font-extrabold text-xs shadow-md active:scale-95 transition-all">
-                    <i class="fa-solid fa-file-invoice-dollar"></i>
-                    <span>Ajukan CAR</span>
-                </a>
-                <a href="{{ route('mpr.create') }}"
-                   class="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-indigo-500 hover:bg-indigo-400 text-white font-extrabold text-xs shadow-md active:scale-95 transition-all">
-                    <i class="fa-solid fa-boxes-packing"></i>
-                    <span>Ajukan MPR</span>
-                </a>
-                @if($user->isHrd())
-                    <a href="{{ route('hrd.cuti.index') }}"
+                @if($user->canSubmitCuti())
+                    <a href="{{ route('cuti.create') }}"
+                       class="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-white text-sky-900 hover:bg-sky-50 font-extrabold text-xs shadow-md active:scale-95 transition-all">
+                        <i class="fa-solid fa-calendar-plus text-sky-600"></i>
+                        <span>Ajukan Cuti / Ijin</span>
+                    </a>
+                @endif
+                @if($user->canSubmitCar())
+                    <a href="{{ route('car.create') }}"
+                       class="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-teal-500 hover:bg-teal-400 text-white font-extrabold text-xs shadow-md active:scale-95 transition-all">
+                        <i class="fa-solid fa-file-invoice-dollar"></i>
+                        <span>Ajukan CAR</span>
+                    </a>
+                @endif
+                @if($user->canSubmitMpr())
+                    <a href="{{ route('mpr.create') }}"
+                       class="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-indigo-500 hover:bg-indigo-400 text-white font-extrabold text-xs shadow-md active:scale-95 transition-all">
+                        <i class="fa-solid fa-boxes-packing"></i>
+                        <span>Ajukan MPR</span>
+                    </a>
+                @endif
+                @if($user->hasAnyReviewMenu())
+                    <a href="{{ $queueRoute }}"
                        class="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-amber-400 hover:bg-amber-300 text-slate-900 font-extrabold text-xs shadow-md active:scale-95 transition-all">
                         <i class="fa-solid fa-clipboard-check"></i>
-                        <span>Antrean HRD ({{ $hrdPendingCount + $hrdCarPendingCount + $hrdMprPendingCount }})</span>
+                        <span>Antrean Review ({{ $totalQueueBadge }})</span>
                     </a>
                 @endif
             </div>
         </div>
-    </div>
-
-    {{-- Status Operasional & Jadwal Kerja Hari Ini --}}
-    <div class="bg-white dark:bg-slate-800/90 rounded-3xl border border-slate-200/80 dark:border-slate-700/70 p-5 shadow-xs space-y-4">
-        <div class="flex flex-col md:flex-row md:items-center justify-between gap-4">
-            <div class="flex items-start gap-3.5">
-                <div class="w-11 h-11 rounded-2xl {{ ($workingStatus['is_on'] ?? false) ? 'bg-emerald-50 text-emerald-600 dark:bg-emerald-950/50 dark:text-emerald-400' : 'bg-slate-100 text-slate-600 dark:bg-slate-900 dark:text-slate-300' }} flex items-center justify-center shrink-0 border border-slate-200/70 dark:border-slate-700">
-                    <i class="fa-solid {{ $user->isRoster() ? 'fa-arrows-spin' : 'fa-business-time' }} text-lg"></i>
-                </div>
-                <div>
-                    <div class="flex flex-wrap items-center gap-2">
-                        <h3 class="text-sm font-extrabold text-slate-800 dark:text-slate-100">Status & Jadwal Kerja Hari Ini</h3>
-                        <span class="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[11px] font-extrabold border {{ $workingStatus['badge_class'] ?? '' }}">
-                            <span class="w-2 h-2 rounded-full {{ $workingStatus['dot_class'] ?? 'bg-slate-400' }}"></span>
-                            <span>{{ $workingStatus['label'] ?? '-' }}</span>
-                        </span>
-                    </div>
-                    <p class="text-xs text-slate-500 dark:text-slate-400 mt-1">
-                        Pola Jadwal: <strong>{{ $user->schedule_label }}</strong> •
-                        Shift Hari Ini: <strong>{{ $todaySchedule['shift_name'] ?? '-' }}</strong>
-                        @if(!empty($todaySchedule['scheduled_in']) && !empty($todaySchedule['scheduled_out']))
-                            ({{ substr($todaySchedule['scheduled_in'], 0, 5) }} – {{ substr($todaySchedule['scheduled_out'], 0, 5) }} WIB)
-                        @endif
-                        @if(!empty($todaySchedule['holiday_name']))
-                            <span class="text-rose-600 dark:text-rose-400 font-bold">• Libur: {{ $todaySchedule['holiday_name'] }}</span>
-                        @endif
-                    </p>
-                </div>
-            </div>
-            <a href="{{ route('profile.edit') }}" class="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-slate-100 hover:bg-slate-200 dark:bg-slate-900 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 text-xs font-bold border border-slate-200 dark:border-slate-700 shrink-0">
-                <i class="fa-solid fa-sliders text-sky-600"></i>
-                <span>Atur Jadwal Kerja</span>
-            </a>
-        </div>
-
-        @if($user->isRoster() && !empty($rosterPreview))
-            <div class="grid grid-cols-1 sm:grid-cols-3 gap-3 pt-2 border-t border-slate-100 dark:border-slate-700/70">
-                @foreach($rosterPreview as $idx => $slot)
-                    @php
-                        $slotColor = match ($slot['shift_type'] ?? '') {
-                            'pagi' => 'bg-amber-50/80 border-amber-200 text-amber-900 dark:bg-amber-950/30 dark:border-amber-800 dark:text-amber-200',
-                            'malam' => 'bg-indigo-50/80 border-indigo-200 text-indigo-900 dark:bg-indigo-950/30 dark:border-indigo-800 dark:text-indigo-200',
-                            default => 'bg-slate-100/80 border-slate-200 text-slate-700 dark:bg-slate-900/60 dark:border-slate-700 dark:text-slate-300',
-                        };
-                        $slotTitles = ['Minggu Berjalan', 'Minggu Depan', '2 Minggu Mendatang'];
-                    @endphp
-                    <div class="p-3 rounded-2xl border {{ $slotColor }} text-xs">
-                        <div class="flex items-center justify-between mb-1">
-                            <span class="font-bold">{{ $slotTitles[$idx] ?? 'Periode' }}</span>
-                            <span class="text-[10px] opacity-80">{{ $slot['periode'] }}</span>
-                        </div>
-                        <p class="font-extrabold text-sm">{{ $slot['shift_name'] }}</p>
-                    </div>
-                @endforeach
-            </div>
-        @endif
     </div>
 
     {{-- Banner Alur Bisnis 5 Langkah --}}
@@ -269,69 +207,139 @@
         </div>
     </div>
 
-    {{-- Pengajuan CAR & MPR Terbaru --}}
-    <div class="bg-white dark:bg-slate-800 rounded-3xl border border-slate-200/80 dark:border-slate-700/70 shadow-sm overflow-hidden">
-        <div class="px-6 py-4 border-b border-slate-100 dark:border-slate-700/80 flex flex-col sm:flex-row sm:items-center justify-between gap-2 bg-slate-50/70 dark:bg-slate-800">
-            <div>
-                <h3 class="font-extrabold text-slate-800 dark:text-slate-100 text-sm sm:text-base">Pengajuan CAR &amp; MPR Terbaru Anda</h3>
-                <p class="text-xs text-slate-500 dark:text-slate-400">Formulir CAR &amp; MPR siap cetak TTD pimpinan, upload scan, dan review HRD</p>
+    @if($user->canSubmitCar())
+        {{-- Pengajuan CAR Terbaru --}}
+        <div class="bg-white dark:bg-slate-800 rounded-3xl border border-slate-200/80 dark:border-slate-700/70 shadow-sm overflow-hidden">
+            <div class="px-6 py-4 border-b border-slate-100 dark:border-slate-700/80 flex items-center justify-between gap-2 bg-teal-50/50 dark:bg-slate-800">
+                <div>
+                    <h3 class="font-extrabold text-slate-800 dark:text-slate-100 text-sm sm:text-base">Pengajuan CAR Terbaru Anda</h3>
+                    <p class="text-xs text-slate-500 dark:text-slate-400">Ringkasan 5 pengajuan Cash Advance Request (CAR) terakhir hingga pencairan Finance</p>
+                </div>
+                <a href="{{ route('car.index') }}" class="text-xs font-bold text-teal-600 hover:text-teal-700 flex items-center gap-1 shrink-0">
+                    <span>Lihat Semua</span>
+                    <i class="fa-solid fa-arrow-right text-[10px]"></i>
+                </a>
             </div>
-            <div class="flex items-center gap-3 text-xs font-bold">
-                <a href="{{ route('car.index') }}" class="text-teal-600 hover:underline">Daftar CAR</a>
-                <span class="text-slate-300">|</span>
-                <a href="{{ route('mpr.index') }}" class="text-indigo-600 hover:underline">Daftar MPR</a>
+            <div class="overflow-x-auto">
+                <table class="w-full text-left border-collapse text-sm">
+                    <thead>
+                        <tr class="bg-slate-50/90 dark:bg-slate-900/60 text-slate-500 dark:text-slate-400 font-bold text-[11px] uppercase tracking-wider border-b border-slate-100 dark:border-slate-700">
+                            <th class="px-6 py-3.5">Nomor &amp; Tanggal</th>
+                            <th class="px-6 py-3.5">Keperluan &amp; Receiving Account</th>
+                            <th class="px-6 py-3.5 text-right">Grand Total</th>
+                            <th class="px-6 py-3.5 text-center">Status</th>
+                            <th class="px-6 py-3.5 text-center">Aksi</th>
+                        </tr>
+                    </thead>
+                    <tbody class="divide-y divide-slate-100 dark:divide-slate-700 text-xs">
+                        @forelse($recentCars as $car)
+                            <tr class="hover:bg-teal-50/30 dark:hover:bg-slate-700/40 transition-colors">
+                                <td class="px-6 py-3.5 whitespace-nowrap">
+                                    <a href="{{ route('car.show', $car) }}" class="font-mono font-bold text-slate-800 dark:text-slate-100 hover:text-teal-600 hover:underline block">{{ $car->nomor_pengajuan }}</a>
+                                    <span class="text-[11px] text-slate-500">{{ $car->tanggal_pengajuan->format('d M Y') }} • {{ $car->details->count() }} Item</span>
+                                </td>
+                                <td class="px-6 py-3.5">
+                                    <div class="font-bold text-slate-800 dark:text-slate-100 max-w-md truncate">{{ $car->alasan_pembelian }}</div>
+                                    <span class="inline-block text-[10px] font-semibold bg-slate-100 dark:bg-slate-900 text-slate-600 dark:text-slate-300 px-2 py-0.5 rounded-md border border-slate-200 dark:border-slate-700 mt-1">
+                                        <i class="fa-solid fa-wallet mr-1 text-teal-600"></i>{{ $car->receiving_account }}
+                                    </span>
+                                </td>
+                                <td class="px-6 py-3.5 text-right whitespace-nowrap">
+                                    <span class="font-black text-emerald-600 dark:text-emerald-400">
+                                        Rp{{ number_format($car->grand_total, 0, ',', '.') }}
+                                    </span>
+                                </td>
+                                <td class="px-6 py-3.5 text-center whitespace-nowrap">
+                                    @include('cuti.partials.status-badge', ['status' => $car->status, 'uploadLabel' => 'Menunggu Upload TTD Pimpinan', 'pendingLabel' => 'Menunggu Validasi Tahap 1'])
+                                </td>
+                                <td class="px-6 py-3.5 text-center whitespace-nowrap">
+                                    @include('partials.pengajuan-actions', [
+                                        'item' => $car,
+                                        'showRoute' => route('car.show', $car),
+                                        'cetakRoute' => route('car.cetak', $car),
+                                        'uploadButtonGradient' => 'from-teal-600 to-cyan-600',
+                                    ])
+                                </td>
+                            </tr>
+                        @empty
+                            <tr>
+                                <td colspan="5" class="px-6 py-8 text-center text-slate-400">
+                                    Belum ada pengajuan CAR. Gunakan tombol <strong>Ajukan CAR</strong> di atas untuk membuat permohonan pertama Anda.
+                                </td>
+                            </tr>
+                        @endforelse
+                    </tbody>
+                </table>
             </div>
         </div>
-        <div class="overflow-x-auto">
-            <table class="w-full text-left border-collapse text-sm">
-                <thead>
-                    <tr class="bg-slate-50/90 dark:bg-slate-900/60 text-slate-500 dark:text-slate-400 font-bold text-[11px] uppercase tracking-wider border-b border-slate-100 dark:border-slate-700">
-                        <th class="px-6 py-3.5">Jenis</th>
-                        <th class="px-6 py-3.5">Nomor Dokumen</th>
-                        <th class="px-6 py-3.5">Tanggal</th>
-                        <th class="px-6 py-3.5 text-center">Status</th>
-                        <th class="px-6 py-3.5 text-center">Aksi</th>
-                    </tr>
-                </thead>
-                <tbody class="divide-y divide-slate-100 dark:divide-slate-700 text-xs">
-                    @forelse($recentProcurements as $proc)
-                        @php
-                            $isCarRow = $proc->tipe === 'CAR';
-                            $showLink = $isCarRow ? route('car.show', $proc->id) : route('mpr.show', $proc->id);
-                            $cetakLink = $isCarRow ? route('car.cetak', $proc->id) : route('mpr.cetak', $proc->id);
-                        @endphp
-                        <tr class="hover:bg-sky-50/40 dark:hover:bg-slate-700/40 transition-colors">
-                            <td class="px-6 py-3.5">
-                                <span class="px-2.5 py-0.5 rounded-lg text-[10px] font-black {{ $isCarRow ? 'bg-teal-100 text-teal-800' : 'bg-indigo-100 text-indigo-800' }}">
-                                    {{ $proc->tipe }}
-                                </span>
-                            </td>
-                            <td class="px-6 py-3.5 font-mono font-bold text-slate-800 dark:text-slate-100">{{ $proc->nomor_pengajuan }}</td>
-                            <td class="px-6 py-3.5 text-slate-600 dark:text-slate-300 whitespace-nowrap">{{ $proc->tanggal_pengajuan->format('d M Y') }}</td>
-                            <td class="px-6 py-3.5 text-center">
-                                @include('cuti.partials.status-badge', ['status' => $proc->status, 'uploadLabel' => 'Menunggu Upload TTD Pimpinan'])
-                            </td>
-                            <td class="px-6 py-3.5 text-center whitespace-nowrap">
-                                <div class="inline-flex items-center gap-1.5">
-                                    <a href="{{ $showLink }}" class="px-2.5 py-1.5 rounded-xl bg-sky-50 hover:bg-sky-100 text-sky-700 font-bold border border-sky-200">
-                                        Detail
-                                    </a>
-                                    <a href="{{ $cetakLink }}" target="_blank" class="px-2.5 py-1.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 font-bold border border-slate-200">
-                                        <i class="fa-solid fa-print"></i> Cetak
-                                    </a>
-                                </div>
-                            </td>
+    @endif
+
+    @if($user->canSubmitMpr())
+        {{-- Pengajuan MPR Terbaru --}}
+        <div class="bg-white dark:bg-slate-800 rounded-3xl border border-slate-200/80 dark:border-slate-700/70 shadow-sm overflow-hidden">
+            <div class="px-6 py-4 border-b border-slate-100 dark:border-slate-700/80 flex items-center justify-between gap-2 bg-indigo-50/50 dark:bg-slate-800">
+                <div>
+                    <h3 class="font-extrabold text-slate-800 dark:text-slate-100 text-sm sm:text-base">Pengajuan MPR Terbaru Anda</h3>
+                    <p class="text-xs text-slate-500 dark:text-slate-400">Ringkasan 5 pengajuan Material Purchase Request (MPR) terakhir hingga proses PO Procurement</p>
+                </div>
+                <a href="{{ route('mpr.index') }}" class="text-xs font-bold text-indigo-600 hover:text-indigo-700 flex items-center gap-1 shrink-0">
+                    <span>Lihat Semua</span>
+                    <i class="fa-solid fa-arrow-right text-[10px]"></i>
+                </a>
+            </div>
+            <div class="overflow-x-auto">
+                <table class="w-full text-left border-collapse text-sm">
+                    <thead>
+                        <tr class="bg-slate-50/90 dark:bg-slate-900/60 text-slate-500 dark:text-slate-400 font-bold text-[11px] uppercase tracking-wider border-b border-slate-100 dark:border-slate-700">
+                            <th class="px-6 py-3.5">Nomor &amp; Tanggal</th>
+                            <th class="px-6 py-3.5">Departemen, Lokasi &amp; Keperluan</th>
+                            <th class="px-6 py-3.5 text-center">Prioritas</th>
+                            <th class="px-6 py-3.5 text-center">Status</th>
+                            <th class="px-6 py-3.5 text-center">Aksi</th>
                         </tr>
-                    @empty
-                        <tr>
-                            <td colspan="5" class="px-6 py-8 text-center text-slate-400">
-                                Belum ada pengajuan CAR atau MPR. Gunakan tombol <strong>Ajukan CAR</strong> / <strong>Ajukan MPR</strong> di atas.
-                            </td>
-                        </tr>
-                    @endforelse
-                </tbody>
-            </table>
+                    </thead>
+                    <tbody class="divide-y divide-slate-100 dark:divide-slate-700 text-xs">
+                        @forelse($recentMprs as $mpr)
+                            <tr class="hover:bg-indigo-50/30 dark:hover:bg-slate-700/40 transition-colors">
+                                <td class="px-6 py-3.5 whitespace-nowrap">
+                                    <a href="{{ route('mpr.show', $mpr) }}" class="font-mono font-bold text-slate-800 dark:text-slate-100 hover:text-indigo-600 hover:underline block">{{ $mpr->nomor_pengajuan }}</a>
+                                    <span class="text-[11px] text-slate-500">{{ $mpr->tanggal_pengajuan->format('d M Y') }} • {{ $mpr->details->count() }} Item</span>
+                                </td>
+                                <td class="px-6 py-3.5">
+                                    <div class="font-bold text-slate-800 dark:text-slate-100">{{ $mpr->department }} → {{ $mpr->delivery_point }}</div>
+                                    <p class="text-[11px] text-slate-500 mt-0.5 max-w-md truncate">{{ $mpr->keperluan_urgensi }}</p>
+                                </td>
+                                <td class="px-6 py-3.5 text-center whitespace-nowrap">
+                                    <span class="inline-block px-2.5 py-0.5 rounded-lg border text-[10px] font-black uppercase {{ $mpr->priorityBadgeClass() }}">
+                                        {{ $mpr->priority ?? 'Normal' }}
+                                    </span>
+                                </td>
+                                <td class="px-6 py-3.5 text-center whitespace-nowrap">
+                                    @include('cuti.partials.status-badge', ['status' => $mpr->status, 'uploadLabel' => 'Menunggu Upload TTD Pimpinan', 'pendingLabel' => 'Menunggu Review Procurement'])
+                                    @if($mpr->po_number)
+                                        <span class="block text-[10px] font-mono font-bold text-teal-600 mt-1">PO: {{ $mpr->po_number }}</span>
+                                    @endif
+                                </td>
+                                <td class="px-6 py-3.5 text-center whitespace-nowrap">
+                                    @include('partials.pengajuan-actions', [
+                                        'item' => $mpr,
+                                        'showRoute' => route('mpr.show', $mpr),
+                                        'cetakRoute' => route('mpr.cetak', $mpr),
+                                        'uploadButtonGradient' => 'from-indigo-600 to-violet-600',
+                                    ])
+                                </td>
+                            </tr>
+                        @empty
+                            <tr>
+                                <td colspan="5" class="px-6 py-8 text-center text-slate-400">
+                                    Belum ada pengajuan MPR. Gunakan tombol <strong>Ajukan MPR</strong> di atas untuk membuat permohonan pertama Anda.
+                                </td>
+                            </tr>
+                        @endforelse
+                    </tbody>
+                </table>
+            </div>
         </div>
-    </div>
+    @endif
 </div>
 @endsection

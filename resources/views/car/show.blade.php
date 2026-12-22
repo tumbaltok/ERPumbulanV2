@@ -19,7 +19,7 @@
             </div>
             <div class="flex flex-wrap items-center gap-3">
                 <h1 class="text-xl sm:text-2xl font-black text-slate-800 dark:text-slate-100">{{ $car->nomor_pengajuan }}</h1>
-                @include('cuti.partials.status-badge', ['status' => $car->status, 'uploadLabel' => 'Menunggu Upload TTD Pimpinan'])
+                @include('cuti.partials.status-badge', ['status' => $car->status, 'uploadLabel' => 'Menunggu Upload TTD Pimpinan', 'pendingLabel' => 'Menunggu Validasi Tahap 1'])
             </div>
         </div>
 
@@ -91,18 +91,34 @@
 
                 @if($car->status === 'rejected' && $car->catatan_penolakan)
                     <div class="p-4 rounded-2xl bg-rose-50 dark:bg-rose-950/30 border border-rose-200 dark:border-rose-800 text-xs">
-                        <strong class="text-rose-800 dark:text-rose-300 block mb-1">Alasan Penolakan HRD ({{ $car->hrdValidator->name ?? 'Staff HRD' }}):</strong>
+                        <strong class="text-rose-800 dark:text-rose-300 block mb-1">Alasan Penolakan ({{ $car->hrdValidator->name ?? 'Petugas Pemeriksa' }}):</strong>
                         <p class="text-rose-700 dark:text-rose-200">{{ $car->catatan_penolakan }}</p>
                     </div>
                 @endif
 
-                @if($car->status === 'approved')
-                    <div class="p-4 rounded-2xl bg-emerald-50 dark:bg-emerald-950/30 border border-emerald-200 dark:border-emerald-800 text-xs">
-                        <strong class="text-emerald-800 dark:text-emerald-300 block mb-1">
-                            Disetujui HRD oleh {{ $car->hrdValidator->name ?? 'Staff HRD' }} pada {{ optional($car->hrd_approved_at)->format('d M Y H:i') }}
+                @if($car->known_at)
+                    <div class="p-4 rounded-2xl bg-sky-50 dark:bg-sky-950/30 border border-sky-200 dark:border-sky-800 text-xs space-y-1">
+                        <strong class="text-sky-800 dark:text-sky-300 block">
+                            <i class="fa-solid fa-stamp mr-1"></i>
+                            Diketahui oleh {{ $car->knownBy->name ?? ($car->hrdValidator->name ?? 'Admin HRD') }} pada {{ $car->known_at->format('d M Y H:i') }}
+                        </strong>
+                        @if($car->assignedFinance)
+                            <p class="text-sky-700 dark:text-sky-200">Tujuan Pencairan Finance: <strong>{{ $car->assignedFinance->name }}</strong></p>
+                        @endif
+                        @if($car->known_note || $car->catatan_hrd)
+                            <p class="text-sky-700 dark:text-sky-200">{{ $car->known_note ?: $car->catatan_hrd }}</p>
+                        @endif
+                    </div>
+                @endif
+
+                @if(in_array($car->status, ['dicairkan', 'approved'], true))
+                    <div class="p-4 rounded-2xl bg-emerald-50 dark:bg-emerald-950/30 border border-emerald-200 dark:border-emerald-800 text-xs space-y-1">
+                        <strong class="text-emerald-800 dark:text-emerald-300 block">
+                            <i class="fa-solid fa-circle-check mr-1"></i>
+                            Dana CAR Dicairkan oleh {{ $car->financeValidator->name ?? ($car->hrdValidator->name ?? 'Finance') }} pada {{ optional($car->finance_disbursed_at ?? $car->hrd_approved_at)->format('d M Y H:i') }}
                         </strong>
                         <p class="text-emerald-700 dark:text-emerald-200">
-                            {{ $car->catatan_hrd ?: 'Berkas CAR bertanda tangan pimpinan terkait telah diverifikasi oleh HRD.' }}
+                            {{ $car->finance_note ?: ($car->catatan_hrd ?: 'Dana CAR telah diproses dan dikirimkan ke rekening tujuan.') }}
                         </p>
                     </div>
                 @endif

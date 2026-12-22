@@ -34,7 +34,7 @@ class MasterMigrationDataTest extends TestCase
         $this->assertTrue(Schema::hasColumn('pengajuan_cutis', 'no_telp'));
 
         $roles = Role::orderBy('id')->pluck('slug')->all();
-        $this->assertSame([Role::SLUG_KARYAWAN, Role::SLUG_HRD], $roles);
+        $this->assertSame(Role::ALL_SLUGS, $roles);
 
         $this->assertSame(4, Station::count());
         $this->assertSame(4, JenisCuti::count());

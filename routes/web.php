@@ -1,5 +1,7 @@
 <?php
 
+use App\Http\Controllers\Admin\AdminAccountController;
+use App\Http\Controllers\Admin\TrafficRuleController;
 use App\Http\Controllers\Auth\AuthController;
 use App\Http\Controllers\Auth\SecuritySetupController;
 use App\Http\Controllers\Cuti\HolidayController;
@@ -51,8 +53,8 @@ Route::middleware(['auth', 'security.ready', 'prevent-back-history'])->group(fun
     Route::post('/notifications/read-all', [NotificationController::class, 'markAllRead'])->name('notifications.read_all');
     Route::post('/notifications/{id}/read', [NotificationController::class, 'markRead'])->name('notifications.read');
 
-    // Modul Pengajuan Cuti Karyawan (Langkah 1 - 6)
-    Route::prefix('cuti')->name('cuti.')->group(function () {
+    // Modul Pengajuan Cuti Karyawan (Role 1, 2, 3.x, 4)
+    Route::middleware('ability:submit_cuti')->prefix('cuti')->name('cuti.')->group(function () {
         Route::get('/', [PengajuanCutiController::class, 'index'])->name('index');
         Route::get('/ajukan', [PengajuanCutiController::class, 'create'])->name('create');
         Route::post('/store', [PengajuanCutiController::class, 'store'])->name('store');
@@ -68,8 +70,8 @@ Route::middleware(['auth', 'security.ready', 'prevent-back-history'])->group(fun
         Route::delete('/{pengajuan}', [PengajuanCutiController::class, 'destroy'])->name('destroy');
     });
 
-    // Modul Pengajuan CAR (Cash Advance Request)
-    Route::prefix('car')->name('car.')->group(function () {
+    // Modul Pengajuan CAR (Role 2, 3.x, 4 — Role 1 diblokir)
+    Route::middleware('ability:submit_car')->prefix('car')->name('car.')->group(function () {
         Route::get('/', [PengajuanCarController::class, 'index'])->name('index');
         Route::get('/ajukan', [PengajuanCarController::class, 'create'])->name('create');
         Route::post('/store', [PengajuanCarController::class, 'store'])->name('store');
@@ -81,12 +83,13 @@ Route::middleware(['auth', 'security.ready', 'prevent-back-history'])->group(fun
         Route::get('/{car}/pdf', [PengajuanCarController::class, 'pdf'])->name('pdf');
         Route::post('/{car}/upload-scan', [PengajuanCarController::class, 'uploadScanAndSubmit'])->name('upload-scan');
         Route::get('/{car}/scan', [PengajuanCarController::class, 'downloadScan'])->name('download-scan');
+        Route::get('/{car}/bukti-transfer', [PengajuanCarController::class, 'downloadBuktiTransfer'])->name('bukti-transfer');
         Route::get('/{car}/item/{detail}/lampiran', [PengajuanCarController::class, 'downloadItemAttachment'])->name('download-item-doc');
         Route::delete('/{car}', [PengajuanCarController::class, 'destroy'])->name('destroy');
     });
 
-    // Modul Pengajuan MPR (Material/Service Procurement Request)
-    Route::prefix('mpr')->name('mpr.')->group(function () {
+    // Modul Pengajuan MPR (Role 2, 3.x, 4 — Role 1 diblokir)
+    Route::middleware('ability:submit_mpr')->prefix('mpr')->name('mpr.')->group(function () {
         Route::get('/', [PengajuanMprController::class, 'index'])->name('index');
         Route::get('/ajukan', [PengajuanMprController::class, 'create'])->name('create');
         Route::post('/store', [PengajuanMprController::class, 'store'])->name('store');
@@ -102,49 +105,91 @@ Route::middleware(['auth', 'security.ready', 'prevent-back-history'])->group(fun
         Route::delete('/{mpr}', [PengajuanMprController::class, 'destroy'])->name('destroy');
     });
 
-    // Modul Verifikasi & Manajemen HRD (Role HRD)
-    Route::middleware('role:hrd')->prefix('hrd')->name('hrd.')->group(function () {
-        Route::get('/cuti', [HrdApprovalCutiController::class, 'index'])->name('cuti.index');
-        Route::get('/cuti/{pengajuan}', [HrdApprovalCutiController::class, 'show'])->name('cuti.show');
+    // Modul Verifikasi, Review & Manajemen Operasional (Berdasarkan Role & Traffic Routing)
+    Route::prefix('hrd')->name('hrd.')->group(function () {
+        // Review & Approval CUTI (Role 3.1 HRD / Role 4 / PIC Traffic)
+        Route::middleware('ability:review_cuti')->group(function () {
+            Route::get('/cuti', [HrdApprovalCutiController::class, 'index'])->name('cuti.index');
+            Route::get('/cuti/{pengajuan}', [HrdApprovalCutiController::class, 'show'])->name('cuti.show');
 
-        Route::get('/car', [HrdApprovalProcurementController::class, 'indexCar'])->name('car.index');
-        Route::get('/car/{car}', [HrdApprovalProcurementController::class, 'showCar'])->name('car.show');
+            Route::middleware('pin.confirm')->group(function () {
+                Route::post('/cuti/{pengajuan}/approve', [HrdApprovalCutiController::class, 'approveHrd'])->name('cuti.approve');
+                Route::post('/cuti/{pengajuan}/reject', [HrdApprovalCutiController::class, 'rejectHrd'])->name('cuti.reject');
+            });
+        });
 
-        Route::get('/mpr', [HrdApprovalProcurementController::class, 'indexMpr'])->name('mpr.index');
-        Route::get('/mpr/{mpr}', [HrdApprovalProcurementController::class, 'showMpr'])->name('mpr.show');
+        // Review & Pencairan CAR (Tahap 1 Role 3.1 HRD, Tahap 2 Role 3.2 Finance, Full Role 4)
+        Route::middleware('ability:review_car')->group(function () {
+            Route::get('/car', [HrdApprovalProcurementController::class, 'indexCar'])->name('car.index');
+            Route::get('/car/{car}', [HrdApprovalProcurementController::class, 'showCar'])->name('car.show');
 
-        Route::get('/karyawan', [HrdKaryawanController::class, 'index'])->name('karyawan.index');
-        Route::get('/stations', [HrdStationController::class, 'index'])->name('stations.index');
-        Route::get('/holidays', [HolidayController::class, 'index'])->name('holidays.index');
-        Route::get('/laporan', [HrdLaporanController::class, 'index'])->name('laporan.index');
+            Route::middleware('pin.confirm')->group(function () {
+                Route::post('/car/{car}/approve', [HrdApprovalProcurementController::class, 'approveCar'])->name('car.approve');
+                Route::post('/car/{car}/disburse', [HrdApprovalProcurementController::class, 'disburseCar'])->name('car.disburse');
+                Route::post('/car/{car}/reject', [HrdApprovalProcurementController::class, 'rejectCar'])->name('car.reject');
+            });
+        });
 
-        // Semua aksi keputusan & perubahan data HRD serta export data wajib verifikasi PIN 6 digit
-        Route::middleware('pin.confirm')->group(function () {
-            Route::post('/cuti/{pengajuan}/approve', [HrdApprovalCutiController::class, 'approveHrd'])->name('cuti.approve');
-            Route::post('/cuti/{pengajuan}/reject', [HrdApprovalCutiController::class, 'rejectHrd'])->name('cuti.reject');
+        // Review & Update Status PO MPR (Role 3.3 Procurement / Role 4)
+        Route::middleware('ability:review_mpr')->group(function () {
+            Route::get('/mpr', [HrdApprovalProcurementController::class, 'indexMpr'])->name('mpr.index');
+            Route::get('/mpr/{mpr}', [HrdApprovalProcurementController::class, 'showMpr'])->name('mpr.show');
 
-            Route::post('/car/{car}/approve', [HrdApprovalProcurementController::class, 'approveCar'])->name('car.approve');
-            Route::post('/car/{car}/reject', [HrdApprovalProcurementController::class, 'rejectCar'])->name('car.reject');
+            Route::middleware('pin.confirm')->group(function () {
+                Route::post('/mpr/{mpr}/approve', [HrdApprovalProcurementController::class, 'approveMpr'])->name('mpr.approve');
+                Route::post('/mpr/{mpr}/status', [HrdApprovalProcurementController::class, 'updateMprStatus'])->name('mpr.status');
+                Route::post('/mpr/{mpr}/reject', [HrdApprovalProcurementController::class, 'rejectMpr'])->name('mpr.reject');
+            });
+        });
 
-            Route::post('/mpr/{mpr}/approve', [HrdApprovalProcurementController::class, 'approveMpr'])->name('mpr.approve');
-            Route::post('/mpr/{mpr}/reject', [HrdApprovalProcurementController::class, 'rejectMpr'])->name('mpr.reject');
+        // Jadwal & Kuota Karyawan, Lokasi Kerja, Hari Libur (Role 3.1 HRD & Role 4)
+        Route::middleware('ability:manage_schedule')->group(function () {
+            Route::get('/karyawan', [HrdKaryawanController::class, 'index'])->name('karyawan.index');
+            Route::get('/stations', [HrdStationController::class, 'index'])->name('stations.index');
+            Route::get('/holidays', [HolidayController::class, 'index'])->name('holidays.index');
 
-            Route::put('/karyawan/settings', [HrdKaryawanController::class, 'updateSettings'])->name('karyawan.settings');
-            Route::put('/karyawan/{karyawan}', [HrdKaryawanController::class, 'update'])->name('karyawan.update');
-            Route::post('/karyawan/{karyawan}/reset-pin', [HrdKaryawanController::class, 'resetPin'])->name('karyawan.reset-pin');
-            Route::post('/karyawan/{karyawan}/reset-password', [HrdKaryawanController::class, 'resetPassword'])->name('karyawan.reset-password');
-            Route::post('/karyawan/{karyawan}/reset-password-pin', [HrdKaryawanController::class, 'resetPasswordAndPin'])->name('karyawan.reset-password-pin');
+            Route::middleware('pin.confirm')->group(function () {
+                Route::put('/karyawan/settings', [HrdKaryawanController::class, 'updateSettings'])->name('karyawan.settings');
+                Route::put('/karyawan/{karyawan}', [HrdKaryawanController::class, 'update'])->name('karyawan.update');
 
-            Route::post('/stations', [HrdStationController::class, 'store'])->name('stations.store');
-            Route::put('/stations/{station}', [HrdStationController::class, 'update'])->name('stations.update');
-            Route::delete('/stations/{station}', [HrdStationController::class, 'destroy'])->name('stations.destroy');
+                Route::post('/stations', [HrdStationController::class, 'store'])->name('stations.store');
+                Route::put('/stations/{station}', [HrdStationController::class, 'update'])->name('stations.update');
+                Route::delete('/stations/{station}', [HrdStationController::class, 'destroy'])->name('stations.destroy');
 
-            Route::post('/holidays', [HolidayController::class, 'store'])->name('holidays.store');
-            Route::post('/holidays/sync', [HolidayController::class, 'sync'])->name('holidays.sync');
-            Route::put('/holidays/{holiday}', [HolidayController::class, 'update'])->name('holidays.update');
-            Route::delete('/holidays/{holiday}', [HolidayController::class, 'destroy'])->name('holidays.destroy');
+                Route::post('/holidays', [HolidayController::class, 'store'])->name('holidays.store');
+                Route::post('/holidays/sync', [HolidayController::class, 'sync'])->name('holidays.sync');
+                Route::put('/holidays/{holiday}', [HolidayController::class, 'update'])->name('holidays.update');
+                Route::delete('/holidays/{holiday}', [HolidayController::class, 'destroy'])->name('holidays.destroy');
+            });
+        });
 
-            Route::post('/laporan/export', [HrdLaporanController::class, 'exportCsv'])->name('laporan.export');
+        // Laporan & Export CSV (Role 3.1 Cuti+CAR, Role 3.2 CAR, Role 3.3 MPR, Role 4 Semua)
+        Route::middleware('ability:view_reports')->group(function () {
+            Route::get('/laporan', [HrdLaporanController::class, 'index'])->name('laporan.index');
+            Route::post('/laporan/export', [HrdLaporanController::class, 'exportCsv'])
+                ->middleware('pin.confirm')
+                ->name('laporan.export');
+        });
+    });
+
+    // Modul Khusus Administrator (Role 4): Settingan Akun Karyawan & Pengaturan Alur Traffic
+    Route::prefix('admin')->name('admin.')->group(function () {
+        Route::middleware('ability:manage_accounts')->group(function () {
+            Route::get('/akun-karyawan', [AdminAccountController::class, 'index'])->name('accounts.index');
+
+            Route::middleware('pin.confirm')->group(function () {
+                Route::put('/akun-karyawan/{karyawan}', [AdminAccountController::class, 'update'])->name('accounts.update');
+                Route::post('/akun-karyawan/{karyawan}/reset-pin', [AdminAccountController::class, 'resetPin'])->name('accounts.reset-pin');
+                Route::post('/akun-karyawan/{karyawan}/reset-password', [AdminAccountController::class, 'resetPassword'])->name('accounts.reset-password');
+                Route::post('/akun-karyawan/{karyawan}/reset-password-pin', [AdminAccountController::class, 'resetPasswordAndPin'])->name('accounts.reset-password-pin');
+            });
+        });
+
+        Route::middleware('ability:manage_traffic')->group(function () {
+            Route::get('/traffic', [TrafficRuleController::class, 'index'])->name('traffic.index');
+            Route::put('/traffic', [TrafficRuleController::class, 'update'])
+                ->middleware('pin.confirm')
+                ->name('traffic.update');
         });
     });
 });

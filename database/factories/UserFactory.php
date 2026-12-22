@@ -20,7 +20,7 @@ class UserFactory extends Factory
     public function definition(): array
     {
         return [
-            'nik' => 'EMP-' . fake()->unique()->numerify('######'),
+            'nik' => 'EMP-'.fake()->unique()->numerify('######'),
             'name' => fake()->name(),
             'password' => static::$password ??= Hash::make('password'),
             'job_title' => 'OPERATOR (Umbulan)',
@@ -65,11 +65,43 @@ class UserFactory extends Factory
         return $this->withoutAfterCreating();
     }
 
+    public function karyawanErp(): static
+    {
+        return $this->state(fn () => [
+            'role_id' => Role::where('slug', Role::SLUG_KARYAWAN_ERP)->value('id'),
+            'job_title' => 'OPERATIONAL',
+        ]);
+    }
+
     public function hrd(): static
     {
         return $this->state(fn () => [
             'role_id' => Role::where('slug', Role::SLUG_HRD)->value('id'),
             'job_title' => 'HRD',
+        ]);
+    }
+
+    public function finance(): static
+    {
+        return $this->state(fn () => [
+            'role_id' => Role::where('slug', Role::SLUG_FINANCE)->value('id'),
+            'job_title' => 'FINANCE',
+        ]);
+    }
+
+    public function procurement(): static
+    {
+        return $this->state(fn () => [
+            'role_id' => Role::where('slug', Role::SLUG_PROCUREMENT)->value('id'),
+            'job_title' => 'PROCUREMENT',
+        ]);
+    }
+
+    public function admin(): static
+    {
+        return $this->state(fn () => [
+            'role_id' => Role::where('slug', Role::SLUG_ADMIN)->value('id'),
+            'job_title' => 'BOD',
         ]);
     }
 }

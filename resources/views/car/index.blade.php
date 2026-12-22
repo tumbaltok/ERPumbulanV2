@@ -19,7 +19,7 @@
                 </div>
                 <div>
                     <h1 class="text-xl sm:text-2xl font-black text-slate-800 dark:text-slate-100 tracking-tight">Daftar & Status Pengajuan CAR</h1>
-                    <p class="text-xs sm:text-sm text-slate-500 dark:text-slate-400">Buat Cash Advance Request, cetak form untuk TTD pimpinan terkait, lalu unggah scan untuk review HRD.</p>
+                    <p class="text-xs sm:text-sm text-slate-500 dark:text-slate-400">Buat Cash Advance Request, cetak form untuk TTD pimpinan terkait, unggah scan validasi, lalu pantau pencairan oleh Finance.</p>
                 </div>
             </div>
         </div>
@@ -41,11 +41,11 @@
             <h3 class="text-2xl font-black text-amber-600 mt-1">{{ $summary['menunggu_upload'] }}</h3>
         </div>
         <div class="bg-white dark:bg-slate-800 rounded-2xl p-4 border border-slate-200/80 dark:border-slate-700">
-            <p class="text-[11px] font-bold text-slate-400 uppercase">Menunggu HRD</p>
+            <p class="text-[11px] font-bold text-slate-400 uppercase">Sedang Diproses</p>
             <h3 class="text-2xl font-black text-indigo-600 mt-1">{{ $summary['menunggu_hrd'] }}</h3>
         </div>
         <div class="bg-white dark:bg-slate-800 rounded-2xl p-4 border border-slate-200/80 dark:border-slate-700">
-            <p class="text-[11px] font-bold text-slate-400 uppercase">Disetujui HRD</p>
+            <p class="text-[11px] font-bold text-slate-400 uppercase">Dana Dicairkan</p>
             <h3 class="text-2xl font-black text-emerald-600 mt-1">{{ $summary['approved'] }}</h3>
         </div>
     </div>
@@ -57,8 +57,9 @@
                     $tabs = [
                         'all' => 'Semua',
                         'menunggu_upload_ttd' => 'Perlu Upload TTD',
-                        'menunggu_approval_hrd' => 'Menunggu HRD',
-                        'approved' => 'Disetujui',
+                        'menunggu_approval_hrd' => 'Validasi Tahap 1',
+                        'menunggu_pencairan_finance' => 'Antrean Finance',
+                        'dicairkan' => 'Dana Dicairkan',
                         'rejected' => 'Ditolak',
                     ];
                 @endphp
@@ -103,7 +104,7 @@
                                 </span>
                             </td>
                             <td class="px-6 py-4 align-middle text-center whitespace-nowrap">
-                                @include('cuti.partials.status-badge', ['status' => $item->status, 'uploadLabel' => 'Menunggu Upload TTD Pimpinan'])
+                                @include('cuti.partials.status-badge', ['status' => $item->status, 'uploadLabel' => 'Menunggu Upload TTD Pimpinan', 'pendingLabel' => 'Menunggu Validasi Tahap 1'])
                             </td>
                             <td class="px-6 py-4 align-middle text-center whitespace-nowrap">
                                 @include('partials.pengajuan-actions', [

@@ -19,7 +19,7 @@
             </div>
             <div class="flex flex-wrap items-center gap-3">
                 <h1 class="text-xl sm:text-2xl font-black text-slate-800 dark:text-slate-100">{{ $mpr->nomor_pengajuan }}</h1>
-                @include('cuti.partials.status-badge', ['status' => $mpr->status, 'uploadLabel' => 'Menunggu Upload TTD Pimpinan'])
+                @include('cuti.partials.status-badge', ['status' => $mpr->status, 'uploadLabel' => 'Menunggu Upload TTD Pimpinan', 'pendingLabel' => 'Menunggu Review Procurement'])
             </div>
         </div>
 
@@ -97,19 +97,31 @@
 
                 @if($mpr->status === 'rejected' && $mpr->catatan_penolakan)
                     <div class="p-4 rounded-2xl bg-rose-50 dark:bg-rose-950/30 border border-rose-200 dark:border-rose-800 text-xs">
-                        <strong class="text-rose-800 dark:text-rose-300 block mb-1">Alasan Penolakan HRD ({{ $mpr->hrdValidator->name ?? 'Staff HRD' }}):</strong>
+                        <strong class="text-rose-800 dark:text-rose-300 block mb-1">Alasan Penolakan Procurement ({{ $mpr->hrdValidator->name ?? 'Procurement' }}):</strong>
                         <p class="text-rose-700 dark:text-rose-200">{{ $mpr->catatan_penolakan }}</p>
                     </div>
                 @endif
 
-                @if($mpr->status === 'approved')
-                    <div class="p-4 rounded-2xl bg-emerald-50 dark:bg-emerald-950/30 border border-emerald-200 dark:border-emerald-800 text-xs">
-                        <strong class="text-emerald-800 dark:text-emerald-300 block mb-1">
-                            Disetujui HRD oleh {{ $mpr->hrdValidator->name ?? 'Staff HRD' }} pada {{ optional($mpr->hrd_approved_at)->format('d M Y H:i') }}
+                @if(in_array($mpr->status, ['diproses_procurement', 'sudah_po', 'selesai', 'approved'], true))
+                    <div class="p-4 rounded-2xl bg-emerald-50 dark:bg-emerald-950/30 border border-emerald-200 dark:border-emerald-800 text-xs space-y-1">
+                        <strong class="text-emerald-800 dark:text-emerald-300 block">
+                            <i class="fa-solid fa-boxes-packing mr-1"></i>
+                            Status Procurement: {{ $mpr->status_label }}
+                            @if($mpr->procurementValidator || $mpr->hrdValidator)
+                                — oleh {{ $mpr->procurementValidator->name ?? $mpr->hrdValidator->name }}
+                            @endif
                         </strong>
-                        <p class="text-emerald-700 dark:text-emerald-200">
-                            {{ $mpr->catatan_hrd ?: 'Berkas MPR bertanda tangan pimpinan terkait telah diverifikasi oleh HRD.' }}
-                        </p>
+                        @if($mpr->po_number)
+                            <p class="font-mono font-bold text-teal-700 dark:text-teal-300">
+                                Nomor PO: {{ $mpr->po_number }}
+                                @if($mpr->po_issued_at)
+                                    ({{ $mpr->po_issued_at->format('d M Y H:i') }})
+                                @endif
+                            </p>
+                        @endif
+                        @if($mpr->procurement_note || $mpr->catatan_hrd)
+                            <p class="text-emerald-700 dark:text-emerald-200">{{ $mpr->procurement_note ?: $mpr->catatan_hrd }}</p>
+                        @endif
                     </div>
                 @endif
             </div>

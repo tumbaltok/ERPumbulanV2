@@ -1,5 +1,6 @@
 <?php
 
+use App\Http\Middleware\CheckAbility;
 use App\Http\Middleware\CheckRole;
 use App\Http\Middleware\EnsureSecuritySetupCompleted;
 use App\Http\Middleware\PreventBackHistory;
@@ -18,6 +19,7 @@ return Application::configure(basePath: dirname(__DIR__))
     ->withMiddleware(function (Middleware $middleware): void {
         $middleware->alias([
             'role' => CheckRole::class,
+            'ability' => CheckAbility::class,
             'prevent-back-history' => PreventBackHistory::class,
             'security.ready' => EnsureSecuritySetupCompleted::class,
             'pin.confirm' => VerifySecurityPin::class,

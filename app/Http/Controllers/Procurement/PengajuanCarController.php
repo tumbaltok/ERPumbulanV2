@@ -28,7 +28,7 @@ class PengajuanCarController extends BaseProcurementController
         $user = Auth::user();
         $statusFilter = $request->query('status', 'all');
 
-        $query = PengajuanCar::with(['details', 'hrdValidator'])
+        $query = PengajuanCar::with(['details', 'hrdValidator', 'knownBy', 'financeValidator'])
             ->where('user_id', $user->id)
             ->latest();
 
@@ -100,7 +100,7 @@ class PengajuanCarController extends BaseProcurementController
     public function show(PengajuanCar $car): View
     {
         $this->authorizeView($car);
-        $car->load(['user.role', 'user.station', 'details', 'hrdValidator.role']);
+        $car->load(['user.role', 'user.station', 'details', 'hrdValidator.role', 'knownBy.role', 'assignedFinance.role', 'financeValidator.role']);
 
         return view('car.show', compact('car'));
     }
@@ -222,7 +222,7 @@ class PengajuanCarController extends BaseProcurementController
 
         $pdf = Pdf::loadView('car.carcetak', $this->preparePrintViewData($car, isPdf: true))
             ->setPaper('a4', 'portrait');
-        $safeName = 'Formulir-CAR-' . preg_replace('/[^A-Za-z0-9\-_]/', '_', $car->nomor_pengajuan) . '.pdf';
+        $safeName = 'Formulir-CAR-'.preg_replace('/[^A-Za-z0-9\-_]/', '_', $car->nomor_pengajuan).'.pdf';
 
         return $pdf->stream($safeName);
     }
@@ -241,6 +241,18 @@ class PengajuanCarController extends BaseProcurementController
             $car->scan_dokumen_path,
             $car->scan_dokumen_original_name,
             'File scan formulir CAR tidak ditemukan.'
+        );
+    }
+
+    public function downloadBuktiTransfer(Request $request, PengajuanCar $car): BinaryFileResponse
+    {
+        $this->authorizeView($car);
+
+        return $this->serveStoredFile(
+            $request,
+            $car->bukti_transfer_path,
+            $car->bukti_transfer_original_name,
+            'Berkas bukti transfer pencairan CAR tidak ditemukan.'
         );
     }
 
@@ -269,8 +281,8 @@ class PengajuanCarController extends BaseProcurementController
     }
 
     /**
-     * @param array<int, array<string, mixed>> $items
-     * @param array<int|string, ProcurementDetail> $existingDetails
+     * @param  array<int, array<string, mixed>>  $items
+     * @param  array<int|string, ProcurementDetail>  $existingDetails
      * @return array{rows: array<int, array<string, mixed>>, newly_stored: array<int, array{path: string}>}
      */
     private function prepareCarItems(StoreCarRequest $request, array $items, array $existingDetails): array
