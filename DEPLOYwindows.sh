@@ -279,8 +279,8 @@ else
     echo "[1/11] Inisialisasi instalasi awal (mode pemeliharaan dilewati)..."
 fi
 
-# 7. Tarik Pembaruan Kode Terbaru dari Git (bila direktori .git tersedia)
-if [ -d "$APP_DIR/.git" ] && command -v git >/dev/null 2>&1; then
+# 7. Tarik Pembaruan Kode Terbaru dari Git (bila direktori .git tersedia & tidak dilewati)
+if [ "${SKIP_GIT_PULL:-0}" != "1" ] && [ -d "$APP_DIR/.git" ] && command -v git >/dev/null 2>&1; then
     echo "[2/11] Memeriksa pembaruan kode Git..."
     for safe_path in "$APP_DIR" "$WIN_APP_DIR"; do
         if ! git config --global --get-all safe.directory 2>/dev/null | grep -Fxq "$safe_path"; then
@@ -289,6 +289,8 @@ if [ -d "$APP_DIR/.git" ] && command -v git >/dev/null 2>&1; then
     done
     CURRENT_BRANCH="$(git rev-parse --abbrev-ref HEAD 2>/dev/null || echo "main")"
     git pull origin "$CURRENT_BRANCH" 2>/dev/null || git pull 2>/dev/null || echo "[INFO] Git pull dilewati atau sudah versi terbaru."
+elif [ "${SKIP_GIT_PULL:-0}" = "1" ]; then
+    echo "[2/11] Git pull dilewati (sudah ditarik oleh UPDATErepoWindows.sh)."
 fi
 
 # 8. Pasang & Perbarui Dependensi PHP (Termasuk DomPDF untuk Cetak PDF Cuti/CAR/MPR)
