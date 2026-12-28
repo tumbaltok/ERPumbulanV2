@@ -1,8 +1,8 @@
 #!/usr/bin/env bash
 # ==============================================================================
 # ERP CUTI, CAR & MPR - PT. META ADHYA TIRTA UMBULAN
-# UNIVERSAL ONE-CLICK PRODUCTION DEPLOYER
-# Dioptimalkan untuk aaPanel, Ubuntu/Debian VPS, dan Server On-Premise
+# UNIVERSAL ONE-CLICK PRODUCTION DEPLOYER (LINUX / AAPANEL)
+# Dioptimalkan untuk aaPanel, Ubuntu/Debian VPS, dan Server On-Premise Linux
 # ==============================================================================
 set -e
 
@@ -231,6 +231,7 @@ mkdir -p \
     "$APP_DIR/storage/app/public/scan_mpr" \
     "$APP_DIR/storage/app/public/dokumen_car" \
     "$APP_DIR/storage/app/public/dokumen_mpr" \
+    "$APP_DIR/storage/app/public/avatars" \
     "$APP_DIR/bootstrap/cache"
 
 $PHP_BIN artisan storage:link 2>/dev/null || true
