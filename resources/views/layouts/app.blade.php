@@ -6,6 +6,7 @@
     <meta name="csrf-token" content="{{ csrf_token() }}">
     <title>@yield('title', 'Portal ERP') | PT Meta Adhya Tirta Umbulan</title>
     <link rel="icon" type="image/png" href="{{ asset('images/iconfav.png') }}">
+    @include('partials.pwa-head')
     <script>
         (function () {
             var savedTheme = localStorage.getItem('theme');
@@ -488,6 +489,14 @@
             </div>
 
             <div class="flex items-center space-x-2.5 shrink-0 relative">
+                <button type="button"
+                        onclick="window.triggerPwaInstall && window.triggerPwaInstall()"
+                        class="hidden js-pwa-install-btn items-center gap-1.5 px-3 py-2 rounded-2xl bg-sky-50 dark:bg-sky-950/60 text-sky-700 dark:text-sky-300 hover:bg-sky-100 border border-sky-200 dark:border-sky-800 text-xs font-bold transition-all cursor-pointer"
+                        title="Pasang Aplikasi ke Perangkat">
+                    <i class="fa-solid fa-download text-xs"></i>
+                    <span class="hidden sm:inline">Install App</span>
+                </button>
+
                 {{-- Notifikasi Bell --}}
                 <div class="relative" id="notificationWrapper">
                     <button type="button" onclick="toggleNotificationDropdown()" id="notificationBtn"
@@ -712,5 +721,6 @@
     </script>
     @stack('scripts')
     @include('partials.pin-confirm-modal')
+    @include('partials.pwa-scripts')
 </body>
 </html>

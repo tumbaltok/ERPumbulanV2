@@ -6,6 +6,7 @@
     <meta name="csrf-token" content="{{ csrf_token() }}">
     <title>Atur PIN Keamanan Awal - PT Meta Adhya Tirta Umbulan</title>
     <link rel="icon" type="image/png" href="{{ asset('images/iconfav.png') }}">
+    @include('partials.pwa-head')
     @vite(['resources/css/app.css'])
     <script>
         document.documentElement.classList.remove('dark');
@@ -160,5 +161,6 @@
         </div>
     </div>
 
+    @include('partials.pwa-scripts')
 </body>
 </html>

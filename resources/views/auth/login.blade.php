@@ -6,6 +6,7 @@
     <meta name="csrf-token" content="{{ csrf_token() }}">
     <title>Portal Masuk Karyawan - PT Meta Adhya Tirta Umbulan</title>
     <link rel="icon" type="image/png" href="{{ asset('images/iconfav.png') }}">
+    @include('partials.pwa-head')
     @vite(['resources/css/app.css'])
     <script>
         document.documentElement.classList.remove('dark');
@@ -226,6 +227,15 @@
                         Akun kepegawaian dibuat secara terpusat oleh Administrator / HRD. Hubungi Admin jika belum memiliki akses NIK atau lupa kata sandi.
                     </span>
                 </div>
+
+                <div class="mt-3 text-center">
+                    <button type="button"
+                            onclick="window.triggerPwaInstall && window.triggerPwaInstall()"
+                            class="hidden js-pwa-install-btn items-center justify-center gap-2 px-4 py-2 rounded-xl bg-sky-50 hover:bg-sky-100 text-sky-700 border border-sky-200 text-xs font-bold transition-all cursor-pointer">
+                        <i class="fa-solid fa-mobile-screen-button"></i>
+                        <span>Pasang Aplikasi Portal (PWA)</span>
+                    </button>
+                </div>
             </div>
 
             <div class="text-center text-[10px] text-slate-400 mt-6 md:hidden">
@@ -256,5 +266,6 @@
         }
         setInterval(updateLiveClock, 1000);
     </script>
+    @include('partials.pwa-scripts')
 </body>
 </html>
